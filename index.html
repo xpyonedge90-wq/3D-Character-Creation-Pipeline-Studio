@@ -1,0 +1,3623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Character Creation Pipeline Studio — 9-Step Low-Poly Flow</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-base: #0b0f16;
+      --bg-panel: #131922;
+      --bg-card: rgba(11, 15, 22, 0.78);
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --accent-teal: #2dd4bf;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-base);
+      color: #e6edf3;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Pixel-locked container holding the WebGL canvas and 2D callout/subtitle overlay */
+    #viewport-stack {
+      position: relative;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      overflow: hidden;
+      background-color: #87cefa;
+      flex-shrink: 0;
+    }
+
+    #viewport-stack.scale-fit {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+    }
+
+    #viewport-stack.scale-native {
+      width: var(--native-w, 270px);
+      height: var(--native-h, 480px);
+    }
+
+    #viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+      background-color: #87cefa;
+      cursor: grab;
+    }
+
+    #viewport-canvas:active {
+      cursor: grabbing;
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .studio-panel {
+      background: var(--bg-panel);
+      border-color: var(--border-subtle);
+    }
+
+    .studio-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 0.5rem;
+    }
+
+    .studio-stage {
+      background-color: #080b11;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .hud-btn {
+      transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease, transform 0.09s ease;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.97);
+    }
+
+    .hud-btn.active {
+      background: rgba(45, 212, 191, 0.2);
+      border-color: rgba(45, 212, 191, 0.78);
+      color: #ffffff;
+    }
+
+    .step-pill {
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .step-pill.active {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: rgba(45, 212, 191, 0.85);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.2);
+    }
+
+    .step-pill.done {
+      border-color: rgba(45, 212, 191, 0.35);
+      color: #cbd5e1;
+    }
+
+    .hud-select {
+      background-color: #0b0f16;
+      color: #e6edf3;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 0.375rem;
+      padding: 0.32rem 0.45rem;
+      font-size: 11px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .hud-select:focus {
+      border-color: #2dd4bf;
+    }
+
+    .hud-range {
+      accent-color: #2dd4bf;
+      cursor: pointer;
+    }
+
+    .swatch-input {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .swatch-input::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .swatch-input::-webkit-color-swatch {
+      border: none;
+      border-radius: 3px;
+    }
+
+    .pixel-preview {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(11, 15, 22, 0.6);
+    }
+
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 3px;
+    }
+
+    .sentence-chip.active {
+      background: rgba(45, 212, 191, 0.16);
+      border-color: rgba(45, 212, 191, 0.72);
+    }
+
+    .joint-row.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.75);
+      color: #fef3c7;
+    }
+  </style>
+
+  <!-- Pinned Three.js v0.160.0 from jsDelivr CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- Dismissible Global Error Banner -->
+  <div id="error-banner" class="hidden shrink-0 bg-rose-950/95 border-b border-rose-500/60 px-4 py-2 flex items-center justify-between gap-3 text-xs font-mono-tech text-rose-100 z-50">
+    <span id="error-banner-text" class="truncate">Runtime Error</span>
+    <button id="btn-dismiss-error" type="button" class="px-2 py-0.5 rounded bg-rose-800/80 hover:bg-rose-700 text-white cursor-pointer">Dismiss</button>
+  </div>
+
+  <!-- Top Header Bar: Title, Live Telemetry, Camera Presets, Auto-Spin & Exports -->
+  <header class="studio-panel border-b shrink-0 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="inline-block w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_8px_#2dd4bf]"></span>
+      <h1 class="text-xs sm:text-sm font-semibold tracking-tight text-slate-100">3D Character Pipeline Studio</h1>
+      <div class="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px] sm:text-[11px]">
+        <span id="stat-tris" class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-400/35 font-semibold">-- TRIS</span>
+        <span id="stat-rigged" class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-400/35 font-semibold">RIGGED: 14/14</span>
+        <span id="stat-res" class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/35">270×480</span>
+        <span id="stat-step" class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/35">STEP 1/9</span>
+        <span id="stat-fps" class="hidden sm:inline-block px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">-- FPS</span>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1 font-mono-tech text-[11px]">
+      <button data-view="threequarter" type="button" class="hud-btn active rounded-md px-2 py-1 text-slate-200 border border-slate-700/80 bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer">3/4</button>
+      <button data-view="front" type="button" class="hud-btn rounded-md px-2 py-1 text-slate-200 border border-slate-700/80 bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer">Front</button>
+      <button data-view="side" type="button" class="hud-btn rounded-md px-2 py-1 text-slate-200 border border-slate-700/80 bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer">Side</button>
+      <button data-view="back" type="button" class="hud-btn rounded-md px-2 py-1 text-slate-200 border border-slate-700/80 bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer">Back</button>
+      <button id="btn-header-spin" type="button" class="hud-btn active rounded-md px-2 py-1 text-slate-200 border border-slate-700/80 bg-slate-800/70 hover:bg-slate-700/80 cursor-pointer">Auto-Spin</button>
+      <div class="hidden sm:block w-px h-4 bg-slate-700 mx-1"></div>
+      <button id="btn-export-png" type="button" class="hud-btn rounded-md px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/45 cursor-pointer" title="Export composited PNG with callout & subtitles">PNG</button>
+      <button id="btn-export-glb" type="button" class="hud-btn rounded-md px-2.5 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/45 cursor-pointer" title="Export posed mesh as .GLB">.GLB</button>
+      <button id="btn-export-obj" type="button" class="hud-btn rounded-md px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/45 cursor-pointer" title="Export posed mesh as .OBJ">.OBJ</button>
+    </div>
+  </header>
+
+  <!-- 9-Step Interactive Pipeline Stepper Bar -->
+  <nav id="stepper-bar" class="bg-[#0e131b] border-b border-slate-800/90 shrink-0 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto thin-scroll font-mono-tech text-[10px] sm:text-[11px] z-10" aria-label="9-Step Pipeline">
+    <!-- Populated cleanly via JS -->
+  </nav>
+
+  <!-- Main Workspace: Unobstructed Pixelated Viewport Stage + Right Step Inspector -->
+  <div class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Left/Center 3D Viewport Stage -->
+    <main id="studio-stage" class="studio-stage flex-1 min-h-[320px] lg:min-h-0 flex flex-col items-center justify-center p-3 sm:p-5 overflow-auto relative">
+      <div id="canvas-frame" class="h-full max-h-full flex items-center justify-center">
+        <div id="viewport-stack" class="scale-fit" style="--native-w: 270px; --native-h: 480px;">
+          <!-- WebGL canvas (#viewport-canvas) injected before #overlay -->
+          <canvas id="overlay" width="270" height="480" aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <!-- Subtle Toast Notification -->
+      <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 lg:left-[calc(50%-205px)] z-30 studio-panel border font-mono-tech text-xs text-slate-100 px-3.5 py-2 rounded-lg shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200">
+        Ready
+      </div>
+    </main>
+
+    <!-- Right-Hand Step Inspector Sidebar -->
+    <aside class="studio-panel border-t lg:border-t-0 lg:border-l w-full lg:w-[404px] xl:w-[432px] h-[48vh] lg:h-full shrink-0 flex flex-col overflow-hidden z-10">
+      <!-- Active Step Header -->
+      <div class="px-3.5 py-2.5 border-b border-slate-800 bg-[#0e131b] shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <span id="inspector-step-badge" class="font-mono-tech text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-400/35">Step 1 of 9</span>
+          <span id="inspector-process-tag" class="font-mono-tech text-[10px] text-slate-400">Foundation</span>
+        </div>
+        <h2 id="inspector-step-title" class="text-sm font-semibold text-slate-100 mt-1">Body Proportion</h2>
+        <p id="inspector-step-desc" class="text-[11px] text-slate-400 leading-snug mt-0.5">Choose a base mannequin archetype and dial in silhouette proportions.</p>
+      </div>
+
+      <!-- Scrollable Step Panels Container -->
+      <div class="flex-1 min-h-0 overflow-y-auto thin-scroll p-3 space-y-3">
+
+        <!-- ===================================================================
+             STEP 1: BODY PROPORTION
+             =================================================================== -->
+        <section id="step-panel-1" class="step-panel space-y-3 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Archetype Presets</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-archetype="balanced" type="button" class="archetype-btn hud-btn active rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">Balanced</button>
+              <button data-archetype="chibi" type="button" class="archetype-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Stylized / Chibi</button>
+              <button data-archetype="tall" type="button" class="archetype-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Tall / Slender</button>
+              <button data-archetype="athletic" type="button" class="archetype-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Athletic</button>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Live Proportion Sliders</span>
+              <button id="btn-reset-proportions" type="button" class="text-[10px] text-amber-300 hover:underline cursor-pointer">Reset</button>
+            </div>
+            <div class="space-y-2">
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Head Scale</span><span id="val-headScale" class="text-teal-300">1.00×</span></div>
+                <input id="slider-headScale" type="range" min="0.72" max="1.45" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Neck Length</span><span id="val-neckLength" class="text-teal-300">1.00×</span></div>
+                <input id="slider-neckLength" type="range" min="0.55" max="1.75" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Neck Thickness</span><span id="val-neckThickness" class="text-teal-300">1.00×</span></div>
+                <input id="slider-neckThickness" type="range" min="0.65" max="1.55" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Shoulder Width</span><span id="val-shoulderWidth" class="text-teal-300">1.00×</span></div>
+                <input id="slider-shoulderWidth" type="range" min="0.75" max="1.35" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Torso Width</span><span id="val-torsoWidth" class="text-teal-300">1.00×</span></div>
+                <input id="slider-torsoWidth" type="range" min="0.75" max="1.35" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Torso Height</span><span id="val-torsoHeight" class="text-teal-300">1.00×</span></div>
+                <input id="slider-torsoHeight" type="range" min="0.78" max="1.28" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Arm Length</span><span id="val-armLength" class="text-teal-300">1.00×</span></div>
+                <input id="slider-armLength" type="range" min="0.75" max="1.28" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Leg Length</span><span id="val-legLength" class="text-teal-300">1.00×</span></div>
+                <input id="slider-legLength" type="range" min="0.72" max="1.32" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Limb Thickness</span><span id="val-limbThickness" class="text-teal-300">1.00×</span></div>
+                <input id="slider-limbThickness" type="range" min="0.72" max="1.40" step="0.01" value="1.00" class="hud-range w-full" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 2: 14-POINT RIGGED SKELETON & SELECTIVE RIG ADJUSTMENT
+             =================================================================== -->
+        <section id="step-panel-2" class="step-panel hidden space-y-2.5 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">14-Pt Selective Rig</span>
+                <span id="step2-rig-badge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-semibold">14 / 14 RIGGED</span>
+              </div>
+              <button id="btn-xray-toggle" type="button" class="hud-btn rounded-md px-2 py-0.5 text-[10px] border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">X-Ray: OFF</button>
+            </div>
+
+            <!-- Quick Rig Presets -->
+            <div class="space-y-1">
+              <span class="text-[9px] uppercase tracking-wider text-slate-400 block">Rig Presets</span>
+              <div class="grid grid-cols-3 gap-1 text-[10px]">
+                <button data-rig-preset="full14" type="button" class="rig-preset-btn hud-btn active rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">Full 14-Pt</button>
+                <button data-rig-preset="upper" type="button" class="rig-preset-btn hud-btn rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Upper Body</button>
+                <button data-rig-preset="noElbows" type="button" class="rig-preset-btn hud-btn rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">No Elbows</button>
+                <button data-rig-preset="armsHead" type="button" class="rig-preset-btn hud-btn rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Arms + Head</button>
+                <button data-rig-preset="none" type="button" class="rig-preset-btn hud-btn col-span-2 rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">None (Static)</button>
+              </div>
+            </div>
+
+            <!-- Group Quick-Toggles -->
+            <div class="space-y-1 pt-0.5">
+              <span class="text-[9px] uppercase tracking-wider text-slate-400 block">Group Quick-Toggles</span>
+              <div class="grid grid-cols-5 gap-1 text-[9px]">
+                <button data-rig-group="core" type="button" class="rig-group-btn hud-btn active rounded py-1 px-1 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">Core</button>
+                <button data-rig-group="leftArm" type="button" class="rig-group-btn hud-btn active rounded py-1 px-1 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">L Arm</button>
+                <button data-rig-group="rightArm" type="button" class="rig-group-btn hud-btn active rounded py-1 px-1 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">R Arm</button>
+                <button data-rig-group="leftLeg" type="button" class="rig-group-btn hud-btn active rounded py-1 px-1 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">L Leg</button>
+                <button data-rig-group="rightLeg" type="button" class="rig-group-btn hud-btn active rounded py-1 px-1 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">R Leg</button>
+              </div>
+            </div>
+
+            <!-- Selected Joint World-Coord Readout -->
+            <div class="bg-[#080b11] border border-slate-800 rounded px-2 py-1.5 flex items-center justify-between gap-2 text-[10px]">
+              <div class="truncate">
+                <span id="sel-joint-name" class="text-amber-300 font-semibold">1. Pelvis (Root)</span>
+                <span id="sel-joint-coords" class="text-slate-400 ml-1.5">(0.00, 0.66, 0.00)</span>
+              </div>
+              <span id="sel-joint-status" class="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shrink-0">RIGGED</span>
+            </div>
+
+            <!-- 14-Point Per-Joint Checkbox & Selection List -->
+            <div id="joint-list" class="grid grid-cols-1 gap-1 max-h-[152px] overflow-y-auto thin-scroll pr-0.5"></div>
+          </div>
+
+          <!-- Per-Joint Direct Rig Adjustment (Pitch / Yaw / Roll for Selected Joint) -->
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="joint-adj-title" class="text-[10px] uppercase tracking-wider text-amber-300 truncate">Adjust: 1. Pelvis (Root)</span>
+              <button id="btn-reset-joint-adj" type="button" class="text-[10px] text-amber-300 hover:underline cursor-pointer shrink-0">Reset Joint</button>
+            </div>
+            <div id="joint-adj-locked-hint" class="hidden text-[10px] text-slate-400 bg-slate-900/90 border border-slate-700/80 rounded px-2 py-1">
+              Joint is LOCKED — check its box above to enable rigged adjustment.
+            </div>
+            <div id="joint-adj-sliders" class="space-y-1.5">
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Pitch (X)</span><span id="val-joint-rx" class="text-amber-300">0°</span></div>
+                <input id="slider-joint-rx" type="range" min="-120" max="120" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Yaw (Y)</span><span id="val-joint-ry" class="text-amber-300">0°</span></div>
+                <input id="slider-joint-ry" type="range" min="-120" max="120" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Roll (Z)</span><span id="val-joint-rz" class="text-amber-300">0°</span></div>
+                <input id="slider-joint-rz" type="range" min="-120" max="120" step="1" value="0" class="hud-range w-full" />
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Quick Rig Sliders (Respects Locks)</span>
+              <button id="btn-reset-rig-test" type="button" class="text-[10px] text-amber-300 hover:underline cursor-pointer">Reset All</button>
+            </div>
+            <div class="space-y-1.5">
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Spine Bend</span><span id="val-rig-spine" class="text-teal-300">0°</span></div>
+                <input id="slider-rig-spine" type="range" min="-35" max="45" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Neck Tilt</span><span id="val-rig-neck" class="text-teal-300">0°</span></div>
+                <input id="slider-rig-neck" type="range" min="-45" max="45" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Head Turn</span><span id="val-rig-head" class="text-teal-300">0°</span></div>
+                <input id="slider-rig-head" type="range" min="-55" max="55" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Arm Raise</span><span id="val-rig-arms" class="text-teal-300">0°</span></div>
+                <input id="slider-rig-arms" type="range" min="-25" max="120" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Elbow Bend</span><span id="val-rig-elbows" class="text-teal-300">0°</span></div>
+                <input id="slider-rig-elbows" type="range" min="0" max="125" step="1" value="0" class="hud-range w-full" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px]"><span class="text-slate-300">Knee Bend</span><span id="val-rig-knees" class="text-teal-300">0°</span></div>
+                <input id="slider-rig-knees" type="range" min="0" max="70" step="1" value="0" class="hud-range w-full" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 3 (PROCESS #1): LOW POLY — 300 TRIANGLES, FLAT SHADING
+             =================================================================== -->
+        <section id="step-panel-3" class="step-panel hidden space-y-3 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Topology &amp; Shading Controls</span>
+            <div class="grid grid-cols-1 gap-1.5">
+              <button id="btn-flat-shading" type="button" class="hud-btn active rounded-md py-1.5 px-2.5 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer flex items-center justify-between">
+                <span>Flat Shading (Hard Facets)</span>
+                <span id="lbl-flat-shading" class="text-teal-300">ON</span>
+              </button>
+              <button id="btn-wireframe" type="button" class="hud-btn rounded-md py-1.5 px-2.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer flex items-center justify-between">
+                <span>Crisp Wireframe Overlay</span>
+                <span id="lbl-wireframe" class="text-slate-400">OFF</span>
+              </button>
+              <button id="btn-lighting" type="button" class="hud-btn rounded-md py-1.5 px-2.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer flex items-center justify-between">
+                <span>Shading Mode</span>
+                <span id="lbl-lighting" class="text-teal-300">Lit Flat</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Live Triangle Budget (~300 Tris)</span>
+              <span id="step3-tri-badge" class="px-2 py-0.5 rounded bg-teal-500/20 text-teal-200 border border-teal-400/40 font-semibold">-- TRIS</span>
+            </div>
+            <div id="step3-vert-badge" class="text-[10px] text-slate-400">Non-indexed flat-faceted vertices: --</div>
+            <div id="tri-breakdown-list" class="space-y-1 pt-1 border-t border-slate-800/90 text-[10px]"></div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 4 (PROCESS #2): 64-PIXEL TEXTURES, PAINTED BY CODE
+             =================================================================== -->
+        <section id="step-panel-4" class="step-panel hidden space-y-3 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Live 64×64 Canvas2D Textures</span>
+              <button id="btn-tex-toggle" type="button" class="hud-btn active rounded-md px-2 py-0.5 text-[10px] border border-slate-700 bg-slate-800/80 cursor-pointer">64px: ON</button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-[#080b11] border border-slate-800 rounded p-1.5 flex flex-col items-center gap-1">
+                <canvas id="preview-tex-outfit" width="64" height="64" class="pixel-preview w-20 h-20 rounded border border-slate-700/80"></canvas>
+                <span class="text-[9px] text-slate-300">Outfit 64px</span>
+              </div>
+              <div class="bg-[#080b11] border border-slate-800 rounded p-1.5 flex flex-col items-center gap-1">
+                <canvas id="preview-tex-face" width="64" height="64" class="pixel-preview w-20 h-20 rounded border border-slate-700/80"></canvas>
+                <span class="text-[9px] text-slate-300">Face 64px</span>
+              </div>
+              <div class="bg-[#080b11] border border-slate-800 rounded p-1.5 flex flex-col items-center gap-1">
+                <canvas id="preview-tex-trim" width="64" height="64" class="pixel-preview w-20 h-20 rounded border border-slate-700/80"></canvas>
+                <span class="text-[9px] text-slate-300">Trim 64px</span>
+              </div>
+            </div>
+
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] text-slate-400">Code-Painted Fabric Pattern</span>
+              <select id="select-fabric-pattern" class="hud-select">
+                <option value="woven" selected>Woven Noise</option>
+                <option value="solid">Solid Pixel</option>
+                <option value="songket">Geometric Songket</option>
+                <option value="plaid">Checkered / Plaid</option>
+                <option value="stripes">Vertical Stripes</option>
+                <option value="techgrid">Tech Grid</option>
+              </select>
+            </label>
+
+            <button id="btn-repaint-seed" type="button" class="hud-btn w-full rounded-md py-1.5 px-2.5 bg-teal-500/20 hover:bg-teal-500/30 text-teal-100 border border-teal-400/50 cursor-pointer">
+              Repaint / Random Seed (<span id="val-tex-seed">#1042</span>)
+            </button>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 5 (PROCESS #3): RENDER AT 270x480, NO SMOOTHING
+             =================================================================== -->
+        <section id="step-panel-5" class="step-panel hidden space-y-3 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2.5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Low-Res WebGL Framebuffer</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-res="270x480" type="button" class="res-btn hud-btn active rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">270×480 (PS1)</button>
+              <button data-res="180x320" type="button" class="res-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">180×320 (Chunky)</button>
+              <button data-res="360x640" type="button" class="res-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">360×640</button>
+              <button data-res="540x960" type="button" class="res-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">540×960 (Smooth)</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[10px] text-slate-400">Display Scaling</span>
+              <button id="btn-scale" type="button" class="hud-btn active rounded-md py-1 px-2.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Fit Viewport</button>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Stage Backdrop</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btn-bg-sky" type="button" class="bg-preset-btn hud-btn active rounded-md py-1.5 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Retro Sky</button>
+              <button id="btn-bg-dark" type="button" class="bg-preset-btn hud-btn rounded-md py-1.5 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Dark Studio</button>
+              <button id="btn-bg-backyard" type="button" class="bg-preset-btn hud-btn rounded-md py-1.5 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Backyard</button>
+            </div>
+            <label class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-md px-2 py-1.5 cursor-pointer">
+              <span class="text-[10px] text-slate-300">Custom Backdrop Color</span>
+              <input id="color-bg" type="color" value="#87cefa" class="swatch-input" />
+            </label>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 6 (PROCESS #4): SNAP VERTICES TO GRID & DITHER COLORS
+             =================================================================== -->
+        <section id="step-panel-6" class="step-panel hidden space-y-3 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2.5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">PS1 Vertex Grid Snapping</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-snap="off" type="button" class="snap-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Off</button>
+              <button data-snap="fine" type="button" class="snap-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Fine (270×480)</button>
+              <button data-snap="ps1" type="button" class="snap-btn hud-btn active rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">PS1 (135×240)</button>
+              <button data-snap="chunky" type="button" class="snap-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Chunky (68×120)</button>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-2.5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">4×4 Bayer Color Dithering</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-dither="off" type="button" class="dither-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Off</button>
+              <button data-dither="5bit" type="button" class="dither-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">5-bit (32 lvls)</button>
+              <button data-dither="4bit" type="button" class="dither-btn hud-btn active rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">4-bit (16 lvls)</button>
+              <button data-dither="3bit" type="button" class="dither-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">3-bit (8 lvls)</button>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] uppercase tracking-wider text-slate-300 block">Turntable Motion</span>
+              <span class="text-[10px] text-slate-400">Highlights PS1 vertex jitter</span>
+            </div>
+            <button id="btn-step6-spin" type="button" class="hud-btn active rounded-md py-1.5 px-3 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">Auto-Rotate ON</button>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 7 (PROCESS #5): SLICE IT OPEN, LABEL ONE PART
+             =================================================================== -->
+        <section id="step-panel-7" class="step-panel hidden space-y-3 font-mono-tech text-[11px]">
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Cutaway Clipping Plane</span>
+              <span id="stat-slice" class="text-[10px] text-slate-400">Off</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btn-slice-toggle" type="button" class="hud-btn rounded-md py-1 px-2.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">OFF</button>
+              <button data-slice-axis="x" type="button" class="hud-btn active flex-1 rounded-md py-1 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">X</button>
+              <button data-slice-axis="y" type="button" class="hud-btn flex-1 rounded-md py-1 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Y</button>
+              <button data-slice-axis="z" type="button" class="hud-btn flex-1 rounded-md py-1 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Z</button>
+              <button data-slice-axis="diag" type="button" class="hud-btn flex-1 rounded-md py-1 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Diag</button>
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+              <span class="text-[10px] text-slate-400">Pos</span>
+              <input id="slider-slice-pos" type="range" min="-0.65" max="0.65" step="0.01" value="0.05" class="hud-range flex-1" />
+              <span id="slice-pos-val" class="w-10 text-right text-teal-300">+0.05</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+              <button id="btn-slice-flip" type="button" class="hud-btn rounded-md py-1 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Flip Side</button>
+              <button id="btn-slice-guide" type="button" class="hud-btn active rounded-md py-1 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Slice Guide: ON</button>
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">3D-Tracked Callout Label</span>
+              <button id="btn-label-toggle" type="button" class="hud-btn rounded-md py-0.5 px-2 text-[10px] border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Label: OFF</button>
+            </div>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] text-slate-400">Target Part</span>
+              <select id="select-label-part" class="hud-select">
+                <option value="torso" selected>Torso / Dress</option>
+                <option value="neck">Neck</option>
+                <option value="head">Head</option>
+                <option value="lElbow">L Elbow</option>
+                <option value="rElbow">R Elbow</option>
+                <option value="lHand">L Hand</option>
+                <option value="rKnee">R Knee</option>
+                <option value="lFoot">L Foot</option>
+                <option value="headwear">Hair / Headwear</option>
+              </select>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[10px] text-slate-400">Custom Label Title (Optional)</span>
+              <input id="input-label-text" type="text" maxlength="24" placeholder="Auto part title" class="w-full rounded-md bg-[#0b0f16] border border-slate-700/80 focus:border-teal-400 focus:outline-none px-2 py-1 text-xs text-slate-100" />
+            </label>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 8 (PROCESS #6): NEW POSE ON EVERY SENTENCE
+             =================================================================== -->
+        <section id="step-panel-8" class="step-panel hidden space-y-3">
+          <div class="studio-card p-2.5 space-y-2 font-mono-tech text-[11px]">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Sentence Pose Engine</span>
+              <span id="pose-counter-badge" class="text-[10px] px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35">1/6 • GREET</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1">
+              <button id="btn-pose-play" type="button" class="hud-btn rounded-md px-2.5 py-1 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">Play</button>
+              <button id="btn-pose-prev" type="button" class="hud-btn rounded-md px-2 py-1 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Prev</button>
+              <button id="btn-pose-next" type="button" class="hud-btn rounded-md px-2 py-1 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Next</button>
+              <button id="btn-pose-randomize" type="button" class="hud-btn rounded-md px-2 py-1 border border-amber-500/35 bg-slate-800/80 text-amber-200 cursor-pointer">Randomize</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btn-pose-interp" type="button" class="hud-btn rounded-md py-1 px-2 border border-teal-500/35 bg-slate-800/80 text-teal-200 cursor-pointer">Mode: Smooth</button>
+              <button id="btn-subtitles-toggle" type="button" class="hud-btn rounded-md py-1 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Subtitles: OFF</button>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px]"><span class="text-slate-400">Auto-Advance Speed</span><span id="val-pose-speed" class="text-teal-300">2.6s</span></div>
+              <input id="slider-pose-speed" type="range" min="1.0" max="5.0" step="0.2" value="2.6" class="hud-range w-full" />
+            </div>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-1.5">
+            <label for="script-textarea" class="font-mono-tech text-[10px] uppercase tracking-wider text-slate-400 block">Script (1 New Pose per Sentence)</label>
+            <textarea id="script-textarea" rows="4" spellcheck="false" class="thin-scroll w-full rounded-md bg-[#0b0f16] border border-slate-700/80 focus:border-teal-400 focus:outline-none p-2 text-xs leading-relaxed text-slate-200 resize-none font-sans">Hello and welcome to the 3D character pipeline studio! Look over here at our 14-point low-poly rig in action. Wait, let me think which retro shader looks best... Should we slice it open or keep it solid? Let's cheer for crisp 270x480 PS1 graphics! Thank you for watching, taking a polite bow.</textarea>
+          </div>
+
+          <div class="studio-card p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between font-mono-tech text-[10px] uppercase tracking-wider text-slate-400">
+              <span>Sentence Timeline</span>
+              <span id="sentence-count-label">6 sentences</span>
+            </div>
+            <div id="sentence-list" class="space-y-1.5"></div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             STEP 9: CHARACTER FEATURES — FACE, HAIR & DRESS
+             =================================================================== -->
+        <section id="step-panel-9" class="step-panel hidden space-y-3 font-mono-tech text-[11px]">
+          <!-- Identity Switchers -->
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Identity &amp; Attire Category</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-gender="male" type="button" class="gender-btn hud-btn active rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-100 font-semibold cursor-pointer">Male</button>
+              <button data-gender="female" type="button" class="gender-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 font-semibold cursor-pointer">Female</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-category="muslim" type="button" class="category-btn hud-btn active rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-100 font-semibold cursor-pointer">Muslim Attire</button>
+              <button data-category="nonmuslim" type="button" class="category-btn hud-btn rounded-md py-1.5 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 font-semibold cursor-pointer">Non-Muslim</button>
+            </div>
+          </div>
+
+          <!-- Face Generation (64x64 Code-Painted Face Texture) -->
+          <div class="studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Face Generation (64px)</span>
+              <button id="btn-randomize-face" type="button" class="text-[10px] text-amber-300 hover:underline cursor-pointer">Randomize Face</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-facemode="blank" type="button" class="facemode-btn hud-btn active rounded-md py-1 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Blank Mannequin</button>
+              <button data-facemode="generated" type="button" class="facemode-btn hud-btn rounded-md py-1 px-2 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Generated Face</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] text-slate-400">Eye Style</span>
+                <select id="select-eye-style" class="hud-select">
+                  <option value="classic" selected>Classic</option>
+                  <option value="friendly">Friendly</option>
+                  <option value="sharp">Sharp</option>
+                  <option value="glasses">Glasses</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] text-slate-400">Expression</span>
+                <select id="select-expression" class="hud-select">
+                  <option value="neutral" selected>Neutral</option>
+                  <option value="smile">Smile</option>
+                  <option value="surprised">Surprised</option>
+                  <option value="focused">Focused</option>
+                </select>
+              </label>
+            </div>
+            <div id="facial-hair-wrap" class="grid grid-cols-1 gap-1">
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] text-slate-400">Facial Hair (Male)</span>
+                <select id="select-facial-hair" class="hud-select">
+                  <option value="none" selected>None</option>
+                  <option value="stubble">Stubble</option>
+                  <option value="beard">Short Beard</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded p-1.5 cursor-pointer">
+                <input id="color-skin" type="color" value="#e4bc9c" class="swatch-input" />
+                <span class="text-[10px] text-slate-200">Skin Tone</span>
+              </label>
+              <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded p-1.5 cursor-pointer">
+                <input id="color-eyes" type="color" value="#243447" class="swatch-input" />
+                <span class="text-[10px] text-slate-200">Eye Color</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Hair & Headwear -->
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Hair &amp; Headwear</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] text-slate-400">Hair Style</span>
+                <select id="select-hair-style" class="hud-select">
+                  <option value="none" selected>None</option>
+                  <option value="short">Short</option>
+                  <option value="medium">Medium</option>
+                  <option value="long">Long</option>
+                  <option value="ponytail">Ponytail</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="text-[10px] text-slate-400">Headwear</span>
+                <select id="select-headwear" class="hud-select"></select>
+              </label>
+            </div>
+            <div id="hijab-hair-note" class="hidden text-[10px] text-teal-300/90 bg-teal-500/10 border border-teal-400/25 rounded px-2 py-1">
+              Modest headwear active — hair mesh automatically tucked cleanly underneath.
+            </div>
+          </div>
+
+          <!-- Dress / Outfit Selector -->
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Dress / Outfit</span>
+            <div id="outfit-list" class="grid grid-cols-1 gap-1.5"></div>
+          </div>
+
+          <!-- Colors & 6 Theme Palettes -->
+          <div class="studio-card p-2.5 space-y-2">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Theme Palettes &amp; Swatches</span>
+            <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+              <button data-palette="emerald" type="button" class="hud-btn rounded-md py-1.5 px-2 bg-slate-900/80 border border-slate-700/80 hover:border-teal-400/60 text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#1b6b54] border border-white/25 shrink-0"></span><span class="truncate">Emerald Raya</span>
+              </button>
+              <button data-palette="ivory" type="button" class="hud-btn rounded-md py-1.5 px-2 bg-slate-900/80 border border-slate-700/80 hover:border-teal-400/60 text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#e8e0cf] border border-white/25 shrink-0"></span><span class="truncate">Ivory &amp; Gold</span>
+              </button>
+              <button data-palette="navy" type="button" class="hud-btn rounded-md py-1.5 px-2 bg-slate-900/80 border border-slate-700/80 hover:border-teal-400/60 text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#1e2f4d] border border-white/25 shrink-0"></span><span class="truncate">Midnight Navy</span>
+              </button>
+              <button data-palette="desert" type="button" class="hud-btn rounded-md py-1.5 px-2 bg-slate-900/80 border border-slate-700/80 hover:border-teal-400/60 text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#c59f74] border border-white/25 shrink-0"></span><span class="truncate">Desert Sand</span>
+              </button>
+              <button data-palette="streetwear" type="button" class="hud-btn rounded-md py-1.5 px-2 bg-slate-900/80 border border-slate-700/80 hover:border-teal-400/60 text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2a3342] border border-white/25 shrink-0"></span><span class="truncate">Streetwear</span>
+              </button>
+              <button data-palette="autumn" type="button" class="hud-btn rounded-md py-1.5 px-2 bg-slate-900/80 border border-slate-700/80 hover:border-teal-400/60 text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#9aa061] border border-white/25 shrink-0"></span><span class="truncate">Cozy Autumn</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5 pt-1 text-[10px]">
+              <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded p-1.5 cursor-pointer">
+                <input id="color-primary" type="color" value="#9aa8b8" class="swatch-input" />
+                <span class="text-slate-200 truncate">Primary Outfit</span>
+              </label>
+              <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded p-1.5 cursor-pointer">
+                <input id="color-secondary" type="color" value="#6b7a8c" class="swatch-input" />
+                <span class="text-slate-200 truncate">Trim / Sampin</span>
+              </label>
+              <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded p-1.5 cursor-pointer">
+                <input id="color-hair" type="color" value="#232833" class="swatch-input" />
+                <span class="text-slate-200 truncate">Hair / Headwear</span>
+              </label>
+              <label class="flex items-center gap-2 bg-slate-900/70 border border-slate-800 rounded p-1.5 cursor-pointer">
+                <input id="color-footwear" type="color" value="#3c4654" class="swatch-input" />
+                <span class="text-slate-200 truncate">Footwear</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Sidebar Footer: Previous Step / Next Step Navigation -->
+      <footer class="px-3 py-2.5 border-t border-slate-800 bg-[#0e131b] flex items-center justify-between gap-2 font-mono-tech text-[11px] shrink-0">
+        <button id="btn-prev-step" type="button" class="hud-btn rounded-md px-3 py-1.5 border border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 disabled:opacity-40 cursor-pointer">
+          ← Prev Step
+        </button>
+        <span id="footer-step-progress" class="text-[10px] text-slate-400">1 / 9</span>
+        <button id="btn-next-step" type="button" class="hud-btn rounded-md px-3 py-1.5 border border-teal-400/60 bg-teal-500/20 hover:bg-teal-500/30 text-teal-100 font-semibold disabled:opacity-40 cursor-pointer">
+          Next Step →
+        </button>
+      </footer>
+    </aside>
+  </div>
+
+  <!-- Global Error Guard -->
+  <script>
+    (function setupErrorGuard() {
+      const banner = document.getElementById('error-banner');
+      const bannerText = document.getElementById('error-banner-text');
+      const dismissBtn = document.getElementById('btn-dismiss-error');
+
+      function reportError(message) {
+        console.error('[Pipeline Studio Error]', message);
+        if (banner && bannerText) {
+          bannerText.textContent = String(message);
+          banner.classList.remove('hidden');
+        }
+      }
+
+      if (dismissBtn && banner) {
+        dismissBtn.addEventListener('click', () => banner.classList.add('hidden'));
+      }
+
+      window.addEventListener('error', (event) => {
+        reportError(event.message || 'Unexpected runtime error');
+      });
+
+      window.addEventListener('unhandledrejection', (event) => {
+        reportError(event.reason ? (event.reason.message || String(event.reason)) : 'Unhandled promise rejection');
+      });
+    })();
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+
+    try {
+      // =========================================================================
+      // 1. PIPELINE STEP DEFINITIONS & APP STATE
+      // =========================================================================
+      const STEPS = [
+        { num: 1, pill: 'Body',        tag: 'Foundation',   title: '1. Body Proportion',                    desc: 'Choose a clean mannequin archetype and tune silhouette & neck proportions.' },
+        { num: 2, pill: '14-Pt Rig',   tag: 'Rigging',      title: '2. 14-Point Skeleton & Rig Adjustment', desc: 'Toggle rigged vs locked joints and directly adjust Neck & per-joint rotations.' },
+        { num: 3, pill: 'Low Poly',    tag: 'Process #1',   title: '3. Low Poly (~300 Tris, Flat Shading)', desc: 'Toggle hard-faceted flat shading, inspect the triangle budget, and check wireframes.' },
+        { num: 4, pill: '64px Tex',    tag: 'Process #2',   title: '4. 64-Pixel Textures, Painted by Code', desc: 'Generate procedural 64×64 Canvas2D pixel textures with nearest-neighbor filtering.' },
+        { num: 5, pill: '270×480',     tag: 'Process #3',   title: '5. Render at 270×480, No Smoothing',    desc: 'Lock the WebGL framebuffer to crisp retro vertical resolution without anti-aliasing.' },
+        { num: 6, pill: 'Snap/Dither', tag: 'Process #4',   title: '6. Snap Vertices & Dither Colors',      desc: 'Apply PS1 screen-space vertex grid snapping and 4×4 Bayer color quantization.' },
+        { num: 7, pill: 'Slice/Label', tag: 'Process #5',   title: '7. Slice It Open, Label One Part',      desc: 'Cut open the hollow low-poly shell with a live clipping plane and 3D callout label.' },
+        { num: 8, pill: 'Poses',       tag: 'Process #6',   title: '8. New Pose on Every Sentence',         desc: 'Drive the 14-point skeleton automatically with a unique pose for each sentence.' },
+        { num: 9, pill: 'Features',    tag: 'Character',    title: '9. Face, Hair & Dress Customization',   desc: 'Switch Male/Female, Muslim/Non-Muslim attire, code-painted face, hair, and palettes.' }
+      ];
+
+      let currentStep = 1;
+      const visitedSteps = new Set([1]);
+
+      // =========================================================================
+      // 2. RENDERER, LOW-RES FRAMEBUFFER & SCENE SETUP
+      // =========================================================================
+      let renderW = 270;
+      let renderH = 480;
+      const BG_PRESETS = {
+        sky:      '#87cefa',
+        dark:     '#121722',
+        backyard: '#62a854'
+      };
+
+      const viewportStack = document.getElementById('viewport-stack');
+      const overlayCanvas = document.getElementById('overlay');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      overlayCtx.imageSmoothingEnabled = false;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(BG_PRESETS.sky);
+
+      const camera = new THREE.PerspectiveCamera(38, renderW / renderH, 0.05, 100);
+      camera.position.set(2.15, 1.08, 3.25);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(1);
+      renderer.setSize(renderW, renderH, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.BasicShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.localClippingEnabled = true;
+
+      renderer.domElement.id = 'viewport-canvas';
+      viewportStack.insertBefore(renderer.domElement, overlayCanvas);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.86, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.enablePan = true;
+      controls.enableZoom = true;
+      controls.minDistance = 1.3;
+      controls.maxDistance = 7.5;
+      controls.maxPolarAngle = Math.PI * 0.65;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 1.05;
+      controls.update();
+
+      // =========================================================================
+      // 3. 4x4 BAYER DITHERING POST-PROCESSING PASS (WEBGL1 & WEBGL2 SAFE)
+      // =========================================================================
+      const renderTarget = new THREE.WebGLRenderTarget(renderW, renderH, {
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        generateMipmaps: false,
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+        depthBuffer: true,
+        stencilBuffer: false
+      });
+
+      const ditherUniforms = {
+        tDiffuse: { value: renderTarget.texture },
+        uResolution: { value: new THREE.Vector2(renderW, renderH) },
+        uColorLevels: { value: 16.0 },
+        uDitherEnabled: { value: 1.0 }
+      };
+
+      const postScene = new THREE.Scene();
+      const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const postMaterial = new THREE.ShaderMaterial({
+        uniforms: ditherUniforms,
+        depthTest: false,
+        depthWrite: false,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0.0, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D tDiffuse;
+          uniform vec2 uResolution;
+          uniform float uColorLevels;
+          uniform float uDitherEnabled;
+          varying vec2 vUv;
+
+          vec3 linearToSRGB(vec3 c) {
+            vec3 clamped = max(c, vec3(0.0));
+            vec3 low = clamped * 12.92;
+            vec3 high = 1.055 * pow(clamped, vec3(1.0 / 2.4)) - 0.055;
+            return mix(low, high, step(vec3(0.0031308), clamped));
+          }
+
+          float bayer4x4(vec2 p) {
+            float x = floor(mod(p.x, 4.0));
+            float y = floor(mod(p.y, 4.0));
+            float v = 0.0;
+            if (y < 0.5) {
+              if (x < 0.5) v = 0.0;
+              else if (x < 1.5) v = 8.0;
+              else if (x < 2.5) v = 2.0;
+              else v = 10.0;
+            } else if (y < 1.5) {
+              if (x < 0.5) v = 12.0;
+              else if (x < 1.5) v = 4.0;
+              else if (x < 2.5) v = 14.0;
+              else v = 6.0;
+            } else if (y < 2.5) {
+              if (x < 0.5) v = 3.0;
+              else if (x < 1.5) v = 11.0;
+              else if (x < 2.5) v = 1.0;
+              else v = 9.0;
+            } else {
+              if (x < 0.5) v = 15.0;
+              else if (x < 1.5) v = 7.0;
+              else if (x < 2.5) v = 13.0;
+              else v = 5.0;
+            }
+            return (v + 0.5) / 16.0 - 0.5;
+          }
+
+          void main() {
+            vec4 texel = texture2D(tDiffuse, vUv);
+            vec3 srgb = clamp(linearToSRGB(texel.rgb), 0.0, 1.0);
+            if (uDitherEnabled > 0.5 && uColorLevels >= 2.0) {
+              vec2 pixelPos = floor(vUv * uResolution);
+              float threshold = bayer4x4(pixelPos);
+              float steps = uColorLevels - 1.0;
+              vec3 dithered = clamp(srgb + (threshold / steps), 0.0, 1.0);
+              srgb = floor(dithered * steps + 0.5) / steps;
+            }
+            gl_FragColor = vec4(srgb, 1.0);
+          }
+        `
+      });
+      postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial));
+
+      // Studio 3-Point Lighting
+      scene.add(new THREE.HemisphereLight(0xf3f9ff, 0x6b645c, 0.88));
+      const keyLight = new THREE.DirectionalLight(0xfff7ec, 1.45);
+      keyLight.position.set(2.6, 4.0, 3.2);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(512, 512);
+      keyLight.shadow.camera.near = 0.5;
+      keyLight.shadow.camera.far = 12;
+      keyLight.shadow.camera.left = -1.7;
+      keyLight.shadow.camera.right = 1.7;
+      keyLight.shadow.camera.top = 2.5;
+      keyLight.shadow.camera.bottom = -0.4;
+      keyLight.shadow.bias = -0.001;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xbbe6ff, 0.55);
+      fillLight.position.set(-2.8, 1.8, 1.8);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffdfb8, 0.62);
+      rimLight.position.set(-1.6, 2.8, -3.2);
+      scene.add(rimLight);
+
+      const groundDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.95, 24),
+        new THREE.ShadowMaterial({ opacity: 0.16 })
+      );
+      groundDisc.rotation.x = -Math.PI / 2;
+      groundDisc.receiveShadow = true;
+      scene.add(groundDisc);
+
+      // =========================================================================
+      // 4. CHARACTER DATA MODEL (PROPORTIONS, TEXTURES, FACE, HAIR, OUTFITS)
+      // =========================================================================
+      const ARCHETYPES = {
+        balanced: { headScale: 1.00, neckLength: 1.00, neckThickness: 1.00, shoulderWidth: 1.00, torsoWidth: 1.00, torsoHeight: 1.00, armLength: 1.00, legLength: 1.00, limbThickness: 1.00 },
+        chibi:    { headScale: 1.36, neckLength: 0.72, neckThickness: 1.08, shoulderWidth: 0.88, torsoWidth: 1.06, torsoHeight: 0.84, armLength: 0.84, legLength: 0.78, limbThickness: 1.12 },
+        tall:     { headScale: 0.86, neckLength: 1.24, neckThickness: 0.86, shoulderWidth: 0.94, torsoWidth: 0.86, torsoHeight: 1.14, armLength: 1.14, legLength: 1.22, limbThickness: 0.88 },
+        athletic: { headScale: 0.96, neckLength: 0.96, neckThickness: 1.20, shoulderWidth: 1.22, torsoWidth: 1.10, torsoHeight: 1.05, armLength: 1.06, legLength: 1.05, limbThickness: 1.16 }
+      };
+
+      const OUTFIT_CATALOG = {
+        male: {
+          muslim: [
+            { id: 'baju_melayu', label: 'Baju Melayu + Sampin', desc: 'Tunic, sampin wrap & trousers' },
+            { id: 'thobe',       label: 'Thobe / Jubah',        desc: 'Full-length flowing ankle robe' },
+            { id: 'kurta',       label: 'Kurta + Trousers',     desc: 'Knee-length kurta & trousers' }
+          ],
+          nonmuslim: [
+            { id: 'casual_tee',  label: 'Casual Tee + Jeans',   desc: 'Short-sleeve tee & denim' },
+            { id: 'jacket',      label: 'Jacket + Trousers',    desc: 'Layered jacket & slacks' },
+            { id: 'suit',        label: 'Suit + Tie',           desc: 'Tailored suit jacket & tie' }
+          ]
+        },
+        female: {
+          muslim: [
+            { id: 'abaya',       label: 'Abaya + Hijab',        desc: 'Flowing full A-line abaya' },
+            { id: 'baju_kurung', label: 'Baju Kurung + Tudung', desc: 'Loose tunic & modest skirt' },
+            { id: 'jilbab',      label: 'Jilbab / Khimar',      desc: 'Layered khimar over dress' }
+          ],
+          nonmuslim: [
+            { id: 'tunic_boots', label: 'Tunic Sweater + Boots', desc: 'Cozy winter tunic & boots' },
+            { id: 'casual_dress',label: 'Casual Dress',          desc: 'A-line knee dress' },
+            { id: 'blazer',      label: 'Blazer + Trousers',     desc: 'Structured blazer & trousers' }
+          ]
+        }
+      };
+
+      const HEADWEAR_CATALOG = {
+        male: {
+          muslim:    [{ id: 'songkok', label: 'Songkok' }, { id: 'kopiah', label: 'Kopiah' }, { id: 'none', label: 'None' }],
+          nonmuslim: [{ id: 'none', label: 'None' }, { id: 'beanie', label: 'Beanie' }, { id: 'cap', label: 'Cap' }]
+        },
+        female: {
+          muslim:    [{ id: 'hijab', label: 'Hijab / Tudung' }, { id: 'long_khimar', label: 'Long Khimar' }, { id: 'none', label: 'None' }],
+          nonmuslim: [{ id: 'none', label: 'None' }, { id: 'beanie', label: 'Beanie' }, { id: 'cap', label: 'Cap' }]
+        }
+      };
+
+      const THEME_PALETTES = {
+        emerald:    { name: 'Emerald Raya',  primary: '#1b6b54', secondary: '#d4af5a', hair: '#181c24', skin: '#e4bc9c', footwear: '#3d2b1f' },
+        ivory:      { name: 'Ivory & Gold',  primary: '#e8e0cf', secondary: '#c8a24b', hair: '#d2c5ab', skin: '#e2b898', footwear: '#5c432d' },
+        navy:       { name: 'Midnight Navy', primary: '#1e2f4d', secondary: '#c9a86a', hair: '#131b2b', skin: '#e6c0a2', footwear: '#1f232b' },
+        desert:     { name: 'Desert Sand',   primary: '#c59f74', secondary: '#7d5636', hair: '#ede3d2', skin: '#d9ab86', footwear: '#4a3322' },
+        streetwear: { name: 'Streetwear',    primary: '#2a3342', secondary: '#e15b4b', hair: '#1d212a', skin: '#e6c0a2', footwear: '#1a1e26' },
+        autumn:     { name: 'Cozy Autumn',   primary: '#9aa061', secondary: '#d6dce6', hair: '#c4492d', skin: '#f0cbb0', footwear: '#9e703c' }
+      };
+
+      // Starts in clean neutral mannequin mode in Step 1!
+      const state = {
+        mannequinBaseMode: true, // Switches to false when user customizes features in Step 9
+        gender: 'male',
+        category: 'muslim',
+        outfit: 'baju_melayu',
+        headwear: 'none',
+        hairStyle: 'none',
+        faceMode: 'blank', // 'blank' | 'generated'
+        eyeStyle: 'classic',
+        expression: 'neutral',
+        facialHair: 'none',
+        eyeColor: '#243447',
+        colors: {
+          primary:   '#9aa8b8',
+          secondary: '#6b7a8c',
+          hair:      '#232833',
+          skin:      '#d7dce2',
+          footwear:  '#46505e'
+        },
+        shape: { ...ARCHETYPES.balanced },
+        flatShading: true,
+        isUnlit: false,
+        texturesEnabled: true,
+        fabricPattern: 'woven',
+        texSeed: 1042,
+        xrayEnabled: false,
+        selectedJointId: 'pelvis',
+        rigEnabled: {
+          pelvis: true, torso: true, neck: true, head: true,
+          lShoulder: true, lElbow: true, lHand: true,
+          rShoulder: true, rElbow: true, rHand: true,
+          lKnee: true, lFoot: true, rKnee: true, rFoot: true
+        },
+        jointAdjust: {
+          pelvis:    { rx: 0, ry: 0, rz: 0 },
+          torso:     { rx: 0, ry: 0, rz: 0 },
+          neck:      { rx: 0, ry: 0, rz: 0 },
+          head:      { rx: 0, ry: 0, rz: 0 },
+          lShoulder: { rx: 0, ry: 0, rz: 0 },
+          lElbow:    { rx: 0, ry: 0, rz: 0 },
+          lHand:     { rx: 0, ry: 0, rz: 0 },
+          rShoulder: { rx: 0, ry: 0, rz: 0 },
+          rElbow:    { rx: 0, ry: 0, rz: 0 },
+          rHand:     { rx: 0, ry: 0, rz: 0 },
+          lKnee:     { rx: 0, ry: 0, rz: 0 },
+          lFoot:     { rx: 0, ry: 0, rz: 0 },
+          rKnee:     { rx: 0, ry: 0, rz: 0 },
+          rFoot:     { rx: 0, ry: 0, rz: 0 }
+        },
+        rigTest: { spine: 0, neck: 0, head: 0, arms: 0, elbows: 0, knees: 0 }
+      };
+
+      const RIG_PRESETS = {
+        full14:   { pelvis: true,  torso: true,  neck: true,  head: true,  lShoulder: true,  lElbow: true,  lHand: true,  rShoulder: true,  rElbow: true,  rHand: true,  lKnee: true,  lFoot: true,  rKnee: true,  rFoot: true  },
+        upper:    { pelvis: true,  torso: true,  neck: true,  head: true,  lShoulder: true,  lElbow: true,  lHand: true,  rShoulder: true,  rElbow: true,  rHand: true,  lKnee: false, lFoot: false, rKnee: false, rFoot: false },
+        noElbows: { pelvis: true,  torso: true,  neck: true,  head: true,  lShoulder: true,  lElbow: false, lHand: true,  rShoulder: true,  rElbow: false, rHand: true,  lKnee: true,  lFoot: true,  rKnee: true,  rFoot: true  },
+        armsHead: { pelvis: false, torso: false, neck: true,  head: true,  lShoulder: true,  lElbow: true,  lHand: true,  rShoulder: true,  rElbow: true,  rHand: true,  lKnee: false, lFoot: false, rKnee: false, rFoot: false },
+        none:     { pelvis: false, torso: false, neck: false, head: false, lShoulder: false, lElbow: false, lHand: false, rShoulder: false, rElbow: false, rHand: false, lKnee: false, lFoot: false, rKnee: false, rFoot: false }
+      };
+
+      const RIG_GROUPS = {
+        core:     ['pelvis', 'torso', 'neck', 'head'],
+        leftArm:  ['lShoulder', 'lElbow', 'lHand'],
+        rightArm: ['rShoulder', 'rElbow', 'rHand'],
+        leftLeg:  ['lKnee', 'lFoot'],
+        rightLeg: ['rKnee', 'rFoot']
+      };
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const n = parseInt(clean, 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
+
+      function rgbToHex(r, g, b) {
+        const f = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+        return `#${f(r)}${f(g)}${f(b)}`;
+      }
+
+      function shadeHex(hex, factor) {
+        const { r, g, b } = hexToRgb(hex);
+        return rgbToHex(r * factor, g * factor, b * factor);
+      }
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // =========================================================================
+      // 5. 64-PIXEL CODE-PAINTED TEXTURES (CANVAS2D + NEAREST FILTER)
+      // =========================================================================
+      function createPixelCanvasTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return { canvas, ctx, tex };
+      }
+
+      const outfitTexObj = createPixelCanvasTexture();
+      const faceTexObj   = createPixelCanvasTexture();
+      const trimTexObj   = createPixelCanvasTexture();
+
+      function copyPreviewCanvas(srcCanvas, targetId) {
+        const el = document.getElementById(targetId);
+        if (!el) return;
+        const pctx = el.getContext('2d');
+        pctx.imageSmoothingEnabled = false;
+        pctx.clearRect(0, 0, 64, 64);
+        pctx.drawImage(srcCanvas, 0, 0);
+      }
+
+      function paintOutfitTexture() {
+        const { canvas, ctx, tex } = outfitTexObj;
+        const base = state.colors.primary;
+        const acc  = state.colors.secondary;
+        const dark = shadeHex(base, 0.84);
+        const lite = shadeHex(base, 1.14);
+        const rand = mulberry32(state.texSeed);
+
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, 64, 64);
+
+        const pat = state.fabricPattern;
+        if (pat === 'woven') {
+          for (let y = 0; y < 64; y += 2) {
+            for (let x = 0; x < 64; x += 2) {
+              const r = rand();
+              if (r < 0.28) { ctx.fillStyle = dark; ctx.fillRect(x, y, 2, 2); }
+              else if (r > 0.78) { ctx.fillStyle = lite; ctx.fillRect(x, y, 2, 2); }
+            }
+          }
+        } else if (pat === 'songket') {
+          for (let y = 0; y < 64; y += 8) {
+            for (let x = 0; x < 64; x += 8) {
+              ctx.fillStyle = acc;
+              ctx.fillRect(x + 3, y + 1, 2, 6);
+              ctx.fillRect(x + 1, y + 3, 6, 2);
+              ctx.fillStyle = lite;
+              ctx.fillRect(x + 3, y + 3, 2, 2);
+            }
+          }
+        } else if (pat === 'plaid') {
+          ctx.fillStyle = dark;
+          for (let i = 0; i < 64; i += 8) {
+            ctx.fillRect(i, 0, 2, 64);
+            ctx.fillRect(0, i, 64, 2);
+          }
+          ctx.fillStyle = acc;
+          for (let i = 4; i < 64; i += 16) {
+            ctx.fillRect(i, 0, 1, 64);
+            ctx.fillRect(0, i, 64, 1);
+          }
+        } else if (pat === 'stripes') {
+          for (let x = 0; x < 64; x += 6) {
+            ctx.fillStyle = dark; ctx.fillRect(x, 0, 2, 64);
+            ctx.fillStyle = lite; ctx.fillRect(x + 2, 0, 1, 64);
+          }
+        } else if (pat === 'techgrid') {
+          ctx.fillStyle = dark;
+          for (let i = 0; i < 64; i += 8) {
+            ctx.fillRect(i, 0, 1, 64);
+            ctx.fillRect(0, i, 64, 1);
+          }
+          ctx.fillStyle = acc;
+          for (let y = 0; y < 64; y += 16) {
+            for (let x = 0; x < 64; x += 16) ctx.fillRect(x, y, 2, 2);
+          }
+        }
+
+        // Subtle pixel hem border
+        ctx.fillStyle = dark;
+        ctx.fillRect(0, 61, 64, 3);
+        tex.needsUpdate = true;
+        copyPreviewCanvas(canvas, 'preview-tex-outfit');
+      }
+
+      function paintTrimTexture() {
+        const { canvas, ctx, tex } = trimTexObj;
+        const base = state.colors.secondary;
+        const acc  = state.colors.primary;
+        const dark = shadeHex(base, 0.82);
+        const lite = shadeHex(base, 1.15);
+        const rand = mulberry32(state.texSeed + 77);
+
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, 64, 64);
+
+        for (let y = 0; y < 64; y += 4) {
+          for (let x = 0; x < 64; x += 4) {
+            const r = rand();
+            if (r < 0.25) { ctx.fillStyle = dark; ctx.fillRect(x, y, 4, 2); }
+            else if (r > 0.80) { ctx.fillStyle = lite; ctx.fillRect(x, y, 2, 2); }
+          }
+        }
+
+        // Woven accent bands
+        ctx.fillStyle = acc;
+        ctx.fillRect(0, 8, 64, 2);
+        ctx.fillRect(0, 54, 64, 2);
+        ctx.fillStyle = lite;
+        for (let x = 2; x < 64; x += 6) {
+          ctx.fillRect(x, 12, 2, 2);
+          ctx.fillRect(x, 50, 2, 2);
+        }
+
+        tex.needsUpdate = true;
+        copyPreviewCanvas(canvas, 'preview-tex-trim');
+      }
+
+      function paintFaceTexture() {
+        const { canvas, ctx, tex } = faceTexObj;
+        const skin = state.colors.skin;
+        const skinDark = shadeHex(skin, 0.88);
+        const skinBlush = shadeHex(skin, 0.94);
+
+        ctx.fillStyle = skin;
+        ctx.fillRect(0, 0, 64, 64);
+
+        // Subtle pixel skin shading
+        ctx.fillStyle = skinDark;
+        ctx.fillRect(0, 52, 64, 12);
+
+        if (state.faceMode === 'generated') {
+          const eyeCol = state.eyeColor;
+          const browCol = shadeHex(state.colors.hair, 0.9);
+          const cx = 32;
+
+          // Eyebrows
+          ctx.fillStyle = browCol;
+          if (state.expression === 'focused') {
+            ctx.fillRect(cx - 8, 25, 5, 2);
+            ctx.fillRect(cx + 3, 25, 5, 2);
+            ctx.fillRect(cx - 4, 26, 2, 1);
+            ctx.fillRect(cx + 2, 26, 2, 1);
+          } else if (state.expression === 'surprised') {
+            ctx.fillRect(cx - 8, 22, 5, 2);
+            ctx.fillRect(cx + 3, 22, 5, 2);
+          } else {
+            ctx.fillRect(cx - 8, 24, 5, 2);
+            ctx.fillRect(cx + 3, 24, 5, 2);
+          }
+
+          // Eyes
+          if (state.eyeStyle === 'friendly') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 8, 28, 5, 4);
+            ctx.fillRect(cx + 3, 28, 5, 4);
+            ctx.fillStyle = eyeCol;
+            ctx.fillRect(cx - 7, 29, 3, 3);
+            ctx.fillRect(cx + 4, 29, 3, 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 7, 29, 1, 1);
+            ctx.fillRect(cx + 4, 29, 1, 1);
+          } else if (state.eyeStyle === 'sharp') {
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(cx - 9, 29, 6, 1);
+            ctx.fillRect(cx + 3, 29, 6, 1);
+            ctx.fillStyle = eyeCol;
+            ctx.fillRect(cx - 7, 30, 3, 2);
+            ctx.fillRect(cx + 4, 30, 3, 2);
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 8, 28, 5, 3);
+            ctx.fillRect(cx + 3, 28, 5, 3);
+            ctx.fillStyle = eyeCol;
+            ctx.fillRect(cx - 6, 28, 3, 3);
+            ctx.fillRect(cx + 3, 28, 3, 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cx - 6, 28, 1, 1);
+            ctx.fillRect(cx + 3, 28, 1, 1);
+          }
+
+          // Glasses frame
+          if (state.eyeStyle === 'glasses') {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(cx - 9, 27, 7, 1);
+            ctx.fillRect(cx - 9, 32, 7, 1);
+            ctx.fillRect(cx - 9, 27, 1, 6);
+            ctx.fillRect(cx - 3, 27, 1, 6);
+            ctx.fillRect(cx + 2, 27, 7, 1);
+            ctx.fillRect(cx + 2, 32, 7, 1);
+            ctx.fillRect(cx + 2, 27, 1, 6);
+            ctx.fillRect(cx + 8, 27, 1, 6);
+            ctx.fillRect(cx - 2, 29, 4, 1);
+          }
+
+          // Subtle cheeks & nose
+          ctx.fillStyle = skinBlush;
+          ctx.fillRect(cx - 10, 33, 3, 2);
+          ctx.fillRect(cx + 7, 33, 3, 2);
+          ctx.fillStyle = skinDark;
+          ctx.fillRect(cx - 1, 33, 2, 3);
+
+          // Mouth / Expression
+          ctx.fillStyle = '#9f524c';
+          if (state.expression === 'smile') {
+            ctx.fillRect(cx - 3, 39, 6, 2);
+            ctx.fillRect(cx - 4, 38, 1, 1);
+            ctx.fillRect(cx + 3, 38, 1, 1);
+          } else if (state.expression === 'surprised') {
+            ctx.fillRect(cx - 2, 38, 4, 4);
+            ctx.fillStyle = '#5c2624';
+            ctx.fillRect(cx - 1, 39, 2, 2);
+          } else if (state.expression === 'focused') {
+            ctx.fillRect(cx - 3, 39, 6, 1);
+          } else {
+            ctx.fillRect(cx - 2, 39, 5, 1);
+          }
+
+          // Male facial hair
+          if (state.gender === 'male' && state.facialHair !== 'none') {
+            ctx.fillStyle = state.facialHair === 'stubble' ? shadeHex(skin, 0.72) : browCol;
+            ctx.fillRect(cx - 6, 42, 12, state.facialHair === 'beard' ? 7 : 4);
+            if (state.facialHair === 'beard') {
+              ctx.fillRect(cx - 7, 38, 2, 6);
+              ctx.fillRect(cx + 5, 38, 2, 6);
+            }
+          }
+        }
+
+        tex.needsUpdate = true;
+        copyPreviewCanvas(canvas, 'preview-tex-face');
+      }
+
+      // =========================================================================
+      // 6. SHARED PS1 VERTEX SNAP SHADERS, CLIPPING PLANE & MATERIALS
+      // =========================================================================
+      const snapUniforms = {
+        uSnapEnabled: { value: 1.0 },
+        uSnapRes: { value: new THREE.Vector2(135, 240) }
+      };
+
+      const sliceUniforms = {
+        uSliceEnabled: { value: 0.0 }
+      };
+
+      const SLICE_CENTER = new THREE.Vector3(0, 0.90, 0);
+      const slicePlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.05);
+      const activeClippingPlanes = [slicePlane];
+
+      function injectRetroShaders(material, includeBackfaceHatch = true) {
+        const keyTag = includeBackfaceHatch ? 'retro-mesh-v1' : 'retro-line-v1';
+        material.customProgramCacheKey = () => keyTag;
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.uSnapEnabled = snapUniforms.uSnapEnabled;
+          shader.uniforms.uSnapRes = snapUniforms.uSnapRes;
+          shader.uniforms.uSliceEnabled = sliceUniforms.uSliceEnabled;
+
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <common>',
+            `#include <common>
+             uniform float uSnapEnabled;
+             uniform vec2 uSnapRes;`
+          );
+
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <project_vertex>',
+            `#include <project_vertex>
+             if (uSnapEnabled > 0.5 && abs(gl_Position.w) > 0.0001) {
+               vec2 ndc = gl_Position.xy / gl_Position.w;
+               vec2 grid = max(uSnapRes * 0.5, vec2(1.0));
+               ndc = floor(ndc * grid + 0.5) / grid;
+               gl_Position.xy = ndc * gl_Position.w;
+             }`
+          );
+
+          if (includeBackfaceHatch) {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <common>',
+              `#include <common>
+               uniform float uSliceEnabled;`
+            );
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <dithering_fragment>',
+              `if (uSliceEnabled > 0.5 && !gl_FrontFacing) {
+                 float stripe = mod(floor(gl_FragCoord.x + gl_FragCoord.y), 4.0);
+                 vec3 hatchCol = mix(vec3(0.14, 0.06, 0.09), vec3(0.38, 0.11, 0.17), step(2.0, stripe));
+                 gl_FragColor = vec4(hatchCol, 1.0);
+               }
+               #include <dithering_fragment>`
+            );
+          }
+        };
+        return material;
+      }
+
+      const materialPairs = [];
+      function createMaterialPair(hexColor, texture = null) {
+        const litMat = injectRetroShaders(new THREE.MeshStandardMaterial({
+          color: new THREE.Color(hexColor),
+          map: texture,
+          roughness: 0.88,
+          metalness: 0.04,
+          flatShading: true,
+          side: THREE.DoubleSide,
+          clippingPlanes: []
+        }), true);
+
+        const unlitMat = injectRetroShaders(new THREE.MeshBasicMaterial({
+          color: new THREE.Color(hexColor),
+          map: texture,
+          side: THREE.DoubleSide,
+          clippingPlanes: []
+        }), true);
+
+        const pair = { litMat, unlitMat, meshes: [], texture };
+        materialPairs.push(pair);
+        return pair;
+      }
+
+      const matPrimary   = createMaterialPair(state.colors.primary, outfitTexObj.tex);
+      const matSecondary = createMaterialPair(state.colors.secondary, trimTexObj.tex);
+      const matHair      = createMaterialPair(state.colors.hair, null);
+      const matSkin      = createMaterialPair(state.colors.skin, null);
+      const matFace      = createMaterialPair('#ffffff', faceTexObj.tex);
+      const matFootwear  = createMaterialPair(state.colors.footwear, null);
+
+      function syncMaterialsFromState() {
+        paintOutfitTexture();
+        paintTrimTexture();
+        paintFaceTexture();
+
+        const useTex = state.texturesEnabled;
+
+        const applyPair = (pair, hex, texObj) => {
+          const mapVal = (useTex && texObj) ? texObj.tex : null;
+          const colHex = mapVal ? '#ffffff' : hex;
+          pair.litMat.color.set(colHex);
+          pair.unlitMat.color.set(colHex);
+          pair.litMat.map = mapVal;
+          pair.unlitMat.map = mapVal;
+          pair.litMat.flatShading = state.flatShading;
+          pair.litMat.needsUpdate = true;
+          pair.unlitMat.needsUpdate = true;
+        };
+
+        applyPair(matPrimary,   state.colors.primary,   outfitTexObj);
+        applyPair(matSecondary, state.colors.secondary, trimTexObj);
+        applyPair(matHair,      state.colors.hair,      null);
+        applyPair(matSkin,      state.colors.skin,      null);
+        applyPair(matFootwear,  state.colors.footwear,  null);
+
+        // Face always uses the 64px face canvas when generated or textures enabled
+        const useFaceMap = useTex || state.faceMode === 'generated';
+        matFace.litMat.color.set(useFaceMap ? '#ffffff' : state.colors.skin);
+        matFace.unlitMat.color.set(useFaceMap ? '#ffffff' : state.colors.skin);
+        matFace.litMat.map = useFaceMap ? faceTexObj.tex : null;
+        matFace.unlitMat.map = useFaceMap ? faceTexObj.tex : null;
+        matFace.litMat.flatShading = state.flatShading;
+        matFace.litMat.needsUpdate = true;
+        matFace.unlitMat.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 7. 14-POINT HIERARCHICAL SKELETON & COLOR-CODED X-RAY OVERLAY
+      // =========================================================================
+      const character = new THREE.Group();
+      character.name = 'PipelineCharacter';
+      scene.add(character);
+
+      const wireframeGroup = new THREE.Group();
+      wireframeGroup.visible = false;
+      scene.add(wireframeGroup);
+      let wireframeEntries = [];
+
+      const wireMat = injectRetroShaders(new THREE.LineBasicMaterial({
+        color: 0x0f172a,
+        transparent: true,
+        opacity: 0.82,
+        clippingPlanes: []
+      }), false);
+
+      const sliceGuide = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.15, 1.90)),
+        injectRetroShaders(new THREE.LineBasicMaterial({
+          color: 0x2dd4bf,
+          transparent: true,
+          opacity: 0.58
+        }), false)
+      );
+      sliceGuide.visible = false;
+      sliceGuide.renderOrder = 3;
+      scene.add(sliceGuide);
+
+      // Build the 14-Point Hierarchical Skeleton (including Neck & L/R Elbows)
+      const jPelvis    = new THREE.Group(); jPelvis.name    = '01_Pelvis_Root';
+      const jTorso     = new THREE.Group(); jTorso.name     = '02_Torso_Spine';
+      const jNeck      = new THREE.Group(); jNeck.name      = '03_Neck';
+      const jHead      = new THREE.Group(); jHead.name      = '04_Head';
+      const jLShoulder = new THREE.Group(); jLShoulder.name = '05_L_Shoulder';
+      const jLElbow    = new THREE.Group(); jLElbow.name    = '06_L_Elbow';
+      const jLHand     = new THREE.Group(); jLHand.name     = '07_L_Hand';
+      const jRShoulder = new THREE.Group(); jRShoulder.name = '08_R_Shoulder';
+      const jRElbow    = new THREE.Group(); jRElbow.name    = '09_R_Elbow';
+      const jRHand     = new THREE.Group(); jRHand.name     = '10_R_Hand';
+      const jLHip      = new THREE.Group(); jLHip.name      = 'L_Hip_Helper';
+      const jLKnee     = new THREE.Group(); jLKnee.name     = '11_L_Knee';
+      const jLFoot     = new THREE.Group(); jLFoot.name     = '12_L_Foot';
+      const jRHip      = new THREE.Group(); jRHip.name      = 'R_Hip_Helper';
+      const jRKnee     = new THREE.Group(); jRKnee.name     = '13_R_Knee';
+      const jRFoot     = new THREE.Group(); jRFoot.name     = '14_R_Foot';
+
+      character.add(jPelvis);
+      jPelvis.add(jTorso);
+      jTorso.add(jNeck);
+      jNeck.add(jHead);
+
+      jTorso.add(jLShoulder);
+      jLShoulder.add(jLElbow);
+      jLElbow.add(jLHand);
+
+      jTorso.add(jRShoulder);
+      jRShoulder.add(jRElbow);
+      jRElbow.add(jRHand);
+
+      jPelvis.add(jLHip);
+      jLHip.add(jLKnee);
+      jLKnee.add(jLFoot);
+
+      jPelvis.add(jRHip);
+      jRHip.add(jRKnee);
+      jRKnee.add(jRFoot);
+
+      const SKELETON_14 = [
+        { num: 1,  id: 'pelvis',    label: '1. Pelvis (Root)',  node: jPelvis    },
+        { num: 2,  id: 'torso',     label: '2. Torso / Spine',  node: jTorso     },
+        { num: 3,  id: 'neck',      label: '3. Neck',           node: jNeck      },
+        { num: 4,  id: 'head',      label: '4. Head',           node: jHead      },
+        { num: 5,  id: 'lShoulder', label: '5. L Shoulder',     node: jLShoulder },
+        { num: 6,  id: 'lElbow',    label: '6. L Elbow',        node: jLElbow    },
+        { num: 7,  id: 'lHand',     label: '7. L Hand',         node: jLHand     },
+        { num: 8,  id: 'rShoulder', label: '8. R Shoulder',     node: jRShoulder },
+        { num: 9,  id: 'rElbow',    label: '9. R Elbow',        node: jRElbow    },
+        { num: 10, id: 'rHand',     label: '10. R Hand',        node: jRHand     },
+        { num: 11, id: 'lKnee',     label: '11. L Knee',        node: jLKnee     },
+        { num: 12, id: 'lFoot',     label: '12. L Foot',        node: jLFoot     },
+        { num: 13, id: 'rKnee',     label: '13. R Knee',        node: jRKnee     },
+        { num: 14, id: 'rFoot',     label: '14. R Foot',        node: jRFoot     }
+      ];
+
+      // Bone pairs (indices into SKELETON_14)
+      const BONE_CONNECTIONS = [
+        [0, 1], [1, 2], [2, 3],
+        [1, 4], [4, 5], [5, 6],
+        [1, 7], [7, 8], [8, 9],
+        [0, 10], [10, 11],
+        [0, 12], [12, 13]
+      ];
+
+      // X-Ray Skeleton Overlay Group (excluded from character export!)
+      const xrayGroup = new THREE.Group();
+      xrayGroup.visible = false;
+      scene.add(xrayGroup);
+
+      const jointSphereGeo = new THREE.SphereGeometry(0.030, 8, 6);
+      const xrayJointMeshes = SKELETON_14.map(() => {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x22d3ee,
+          depthTest: false,
+          transparent: true,
+          opacity: 0.96
+        });
+        const m = new THREE.Mesh(jointSphereGeo, mat);
+        m.renderOrder = 12;
+        xrayGroup.add(m);
+        return m;
+      });
+
+      const boneLinePositions = new Float32Array(BONE_CONNECTIONS.length * 2 * 3);
+      const boneLineColors    = new Float32Array(BONE_CONNECTIONS.length * 2 * 3);
+      const boneLineGeo = new THREE.BufferGeometry();
+      boneLineGeo.setAttribute('position', new THREE.BufferAttribute(boneLinePositions, 3));
+      boneLineGeo.setAttribute('color',    new THREE.BufferAttribute(boneLineColors, 3));
+      const boneLineMat = new THREE.LineBasicMaterial({
+        vertexColors: true,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.92
+      });
+      const xrayBoneLines = new THREE.LineSegments(boneLineGeo, boneLineMat);
+      xrayBoneLines.renderOrder = 11;
+      xrayGroup.add(xrayBoneLines);
+
+      const tmpJointPosA = new THREE.Vector3();
+      const tmpJointPosB = new THREE.Vector3();
+      const colBoneActive = new THREE.Color(0x22d3ee);
+      const colBoneLocked = new THREE.Color(0x334155);
+
+      function syncXRaySkeleton() {
+        if (!xrayGroup.visible) return;
+        SKELETON_14.forEach((j, idx) => {
+          j.node.getWorldPosition(tmpJointPosA);
+          const sp = xrayJointMeshes[idx];
+          sp.position.copy(tmpJointPosA);
+          const isSel = j.id === state.selectedJointId;
+          const isRigged = Boolean(state.rigEnabled[j.id]);
+          sp.scale.setScalar(isSel ? 1.55 : (isRigged ? 1.05 : 0.78));
+          if (isSel) {
+            sp.material.color.setHex(0xfbbf24); // Bright amber for selected
+            sp.material.opacity = 1.0;
+          } else if (isRigged) {
+            sp.material.color.setHex(0x22d3ee); // Bright cyan for rigged
+            sp.material.opacity = 0.96;
+          } else {
+            sp.material.color.setHex(0x475569); // Muted dim gray for locked
+            sp.material.opacity = 0.65;
+          }
+        });
+
+        const posAttr = boneLineGeo.attributes.position;
+        const colAttr = boneLineGeo.attributes.color;
+        BONE_CONNECTIONS.forEach(([aIdx, bIdx], i) => {
+          const jA = SKELETON_14[aIdx];
+          const jB = SKELETON_14[bIdx];
+          jA.node.getWorldPosition(tmpJointPosA);
+          jB.node.getWorldPosition(tmpJointPosB);
+          posAttr.setXYZ(i * 2,     tmpJointPosA.x, tmpJointPosA.y, tmpJointPosA.z);
+          posAttr.setXYZ(i * 2 + 1, tmpJointPosB.x, tmpJointPosB.y, tmpJointPosB.z);
+
+          const activeBone = state.rigEnabled[jA.id] && state.rigEnabled[jB.id];
+          const c = activeBone ? colBoneActive : colBoneLocked;
+          colAttr.setXYZ(i * 2,     c.r, c.g, c.b);
+          colAttr.setXYZ(i * 2 + 1, c.r, c.g, c.b);
+        });
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 8. PARAMETRIC LOW-POLY MESH BUILDER (~300 TRIANGLES, SEAM-FREE UVs)
+      // =========================================================================
+      function createLoftGeometry(rings, options = {}) {
+        const { topApex = null, bottomApex = null, closeTop = false, closeBottom = false } = options;
+        const R = rings.length;
+        const N = rings[0].length;
+        const positions = [];
+        const uvs = [];
+
+        const pushTri = (a, b, c, uva, uvb, uvc) => {
+          positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+          uvs.push(uva[0], uva[1], uvb[0], uvb[1], uvc[0], uvc[1]);
+        };
+
+        for (let r = 0; r < R - 1; r++) {
+          const v0 = r / (R - 1);
+          const v1 = (r + 1) / (R - 1);
+          for (let i = 0; i < N; i++) {
+            const next = (i + 1) % N;
+            const u0 = i / N;
+            const u1 = (i + 1) / N;
+            const a = rings[r][i];
+            const b = rings[r][next];
+            const c = rings[r + 1][next];
+            const d = rings[r + 1][i];
+            pushTri(a, b, c, [u0, v0], [u1, v0], [u1, v1]);
+            pushTri(a, c, d, [u0, v0], [u1, v1], [u0, v1]);
+          }
+        }
+
+        if (topApex) {
+          for (let i = 0; i < N; i++) {
+            const next = (i + 1) % N;
+            pushTri(rings[R - 1][i], rings[R - 1][next], topApex, [i / N, 0.92], [(i + 1) / N, 0.92], [(i + 0.5) / N, 1.0]);
+          }
+        }
+        if (bottomApex) {
+          for (let i = 0; i < N; i++) {
+            const next = (i + 1) % N;
+            pushTri(rings[0][next], rings[0][i], bottomApex, [(i + 1) / N, 0.08], [i / N, 0.08], [(i + 0.5) / N, 0.0]);
+          }
+        }
+        if (closeTop) {
+          for (let i = 1; i < N - 1; i++) {
+            pushTri(rings[R - 1][0], rings[R - 1][i], rings[R - 1][i + 1], [0.5, 0.95], [0.5, 0.95], [0.5, 0.95]);
+          }
+        }
+        if (closeBottom) {
+          for (let i = 1; i < N - 1; i++) {
+            pushTri(rings[0][0], rings[0][i + 1], rings[0][i], [0.5, 0.05], [0.5, 0.05], [0.5, 0.05]);
+          }
+        }
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geom.computeVertexNormals();
+        return geom;
+      }
+
+      function makeRing(y, rx, rz, N, zOffset = 0, xOffset = 0, angleOffset = 0) {
+        const pts = [];
+        for (let i = 0; i < N; i++) {
+          const angle = -Math.PI + (i / N) * Math.PI * 2 + angleOffset;
+          pts.push([Math.sin(angle) * rx + xOffset, y, Math.cos(angle) * rz + zOffset]);
+        }
+        return pts;
+      }
+
+      const builtMeshes = [];
+      let triBreakdown = {};
+
+      function clearCharacterMeshes() {
+        for (const m of builtMeshes) {
+          if (m.parent) m.parent.remove(m);
+          if (m.geometry) m.geometry.dispose();
+        }
+        builtMeshes.length = 0;
+        for (const pair of materialPairs) pair.meshes.length = 0;
+        for (const entry of wireframeEntries) {
+          wireframeGroup.remove(entry.wfLine);
+          if (entry.wfLine.geometry) entry.wfLine.geometry.dispose();
+        }
+        wireframeEntries = [];
+        triBreakdown = { Head: 0, 'Hair / Headwear': 0, 'Torso / Dress': 0, Arms: 0, 'Legs / Footwear': 0 };
+      }
+
+      function addPart(geometry, matPair, name, categoryKey, parent, pivotOffset = null) {
+        if (pivotOffset) {
+          geometry.translate(-pivotOffset[0], -pivotOffset[1], -pivotOffset[2]);
+          geometry.computeVertexNormals();
+        }
+        const mesh = new THREE.Mesh(geometry, state.isUnlit ? matPair.unlitMat : matPair.litMat);
+        mesh.name = name;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        matPair.meshes.push(mesh);
+        builtMeshes.push(mesh);
+
+        const tris = geometry.attributes.position.count / 3;
+        triBreakdown[categoryKey] = (triBreakdown[categoryKey] || 0) + tris;
+
+        const wfLine = new THREE.LineSegments(new THREE.WireframeGeometry(geometry), wireMat);
+        wfLine.matrixAutoUpdate = false;
+        wfLine.renderOrder = 2;
+        wireframeGroup.add(wfLine);
+        wireframeEntries.push({ mesh, wfLine });
+        return mesh;
+      }
+
+      function rebuildCharacterGeometry() {
+        clearCharacterMeshes();
+
+        const isMannequin = state.mannequinBaseMode;
+        const isFemale = !isMannequin && state.gender === 'female';
+        const s = state.shape;
+        const hs = s.headScale;
+        const nl = s.neckLength;
+        const nt = s.neckThickness;
+        const sw = s.shoulderWidth * (isFemale ? 0.90 : 1.04);
+        const tw = s.torsoWidth * (isFemale ? 0.92 : 1.03);
+        const th = s.torsoHeight;
+        const al = s.armLength;
+        const ll = s.legLength;
+        const lt = s.limbThickness;
+        const hf = isFemale ? 1.08 : 0.98;
+
+        // Compute 14-Point Skeleton Joint Positions dynamically from proportions
+        const pelvisY    = 0.66 * ll;
+        const kneeY      = 0.34 * ll;
+        const footY      = 0.04;
+        const torsoH     = 0.56 * th;
+        const chestY     = pelvisY + torsoH * 0.52;
+        const shoulderY  = pelvisY + torsoH * 0.86;
+        const neckBaseY  = pelvisY + torsoH * 0.94;
+        const neckLen    = 0.095 * nl;
+        const headY      = neckBaseY + neckLen;
+        const shoulderX  = 0.195 * sw;
+        const upperArmL  = 0.24 * al;
+        const forearmL   = 0.22 * al;
+        const hipX       = isFemale ? 0.095 : 0.106;
+
+        jPelvis.position.set(0, pelvisY, 0);
+        jTorso.position.set(0, chestY - pelvisY, 0);
+        jNeck.position.set(0, neckBaseY - chestY, 0);
+        jHead.position.set(0, headY - neckBaseY, 0);
+        jHead.scale.set(hs, hs, hs);
+
+        jLShoulder.position.set(-shoulderX, shoulderY - chestY, -0.004);
+        jLElbow.position.set(0, -upperArmL, 0);
+        jLHand.position.set(0, -forearmL, 0);
+
+        jRShoulder.position.set(shoulderX, shoulderY - chestY, -0.004);
+        jRElbow.position.set(0, -upperArmL, 0);
+        jRHand.position.set(0, -forearmL, 0);
+
+        jLHip.position.set(-hipX, 0, 0);
+        jLKnee.position.set(0, kneeY - pelvisY, 0);
+        jLFoot.position.set(0, footY - kneeY, 0.02);
+
+        jRHip.position.set(hipX, 0, 0);
+        jRKnee.position.set(0, kneeY - pelvisY, 0);
+        jRFoot.position.set(0, footY - kneeY, 0.02);
+
+        // ---------------------------------------------------------------------
+        // A. HEAD (ON jHead) & ARTICULATED NECK (ON jNeck)
+        // ---------------------------------------------------------------------
+        {
+          const hRx = isFemale ? 0.122 : 0.130;
+          const hRz = isFemale ? 0.132 : 0.140;
+          const rJaw   = makeRing(headY + 0.082, hRx * 0.78, hRz * 0.82, 6, 0.008);
+          const rMid   = makeRing(headY + 0.172, hRx,        hRz,        6, 0.004);
+          const rCrown = makeRing(headY + 0.262, hRx * 0.92, hRz * 0.94, 6, -0.002);
+          addPart(createLoftGeometry([rJaw, rMid, rCrown], {
+            bottomApex: [0, headY + 0.030, 0.012],
+            topApex:    [0, headY + 0.322, -0.004]
+          }), matFace, 'Head', 'Head', jHead, [0, headY, 0]);
+
+          const nBot = makeRing(neckBaseY - 0.025, 0.052 * nt, 0.052 * nt, 4, 0, 0, Math.PI / 4);
+          const nTop = makeRing(headY + 0.045,     0.044 * nt, 0.044 * nt, 4, 0.004, 0, Math.PI / 4);
+          addPart(createLoftGeometry([nBot, nTop]), matSkin, 'Neck', 'Head', jNeck, [0, neckBaseY, 0]);
+        }
+
+        // ---------------------------------------------------------------------
+        // B. HAIR & HEADWEAR (ONLY WHEN NOT IN STEP-1 BLANK MANNEQUIN MODE OR EXPLICITLY SET)
+        // ---------------------------------------------------------------------
+        const modestCoverActive = (state.headwear === 'hijab' || state.headwear === 'long_khimar');
+
+        if (!modestCoverActive && state.hairStyle !== 'none') {
+          const hsKey = state.hairStyle;
+          if (hsKey === 'short') {
+            const cBot = makeRing(headY + 0.215, 0.138, 0.148, 6, -0.006);
+            const cTop = makeRing(headY + 0.285, 0.130, 0.140, 6, -0.006);
+            addPart(createLoftGeometry([cBot, cTop], { topApex: [0, headY + 0.345, -0.006] }), matHair, 'HairShort', 'Hair / Headwear', jHead, [0, headY, 0]);
+          } else if (hsKey === 'medium' || hsKey === 'long' || hsKey === 'ponytail') {
+            const cBot = makeRing(headY + 0.210, 0.142, 0.152, 6, -0.012);
+            const cTop = makeRing(headY + 0.286, 0.132, 0.142, 6, -0.008);
+            addPart(createLoftGeometry([cBot, cTop], { topApex: [0, headY + 0.344, -0.008] }), matHair, 'HairDome', 'Hair / Headwear', jHead, [0, headY, 0]);
+
+            const dropY = hsKey === 'long' ? headY - 0.18 : (hsKey === 'medium' ? headY + 0.03 : headY - 0.08);
+            const bTop = makeRing(headY + 0.21, hsKey === 'ponytail' ? 0.055 : 0.132, hsKey === 'ponytail' ? 0.055 : 0.075, 4, -0.105, 0, Math.PI / 4);
+            const bBot = makeRing(dropY,        hsKey === 'ponytail' ? 0.042 : 0.148, hsKey === 'ponytail' ? 0.042 : 0.055, 4, hsKey === 'ponytail' ? -0.165 : -0.115, 0, Math.PI / 4);
+            addPart(createLoftGeometry([bBot, bTop], { closeBottom: true }), matHair, 'HairBack', 'Hair / Headwear', jHead, [0, headY, 0]);
+          }
+        }
+
+        // Headwear
+        if (state.headwear === 'songkok') {
+          const sBot = makeRing(headY + 0.235, 0.128, 0.155, 6, -0.004);
+          const sTop = makeRing(headY + 0.365, 0.108, 0.140, 6, -0.006);
+          addPart(createLoftGeometry([sBot, sTop], { closeTop: true, closeBottom: true }), matHair, 'Songkok', 'Hair / Headwear', jHead, [0, headY, 0]);
+        } else if (state.headwear === 'kopiah') {
+          const kBot = makeRing(headY + 0.228, 0.134, 0.144, 6, -0.003);
+          const kMid = makeRing(headY + 0.295, 0.128, 0.136, 6, -0.004);
+          addPart(createLoftGeometry([kBot, kMid], { topApex: [0, headY + 0.348, -0.004], closeBottom: true }), matHair, 'Kopiah', 'Hair / Headwear', jHead, [0, headY, 0]);
+        } else if (state.headwear === 'beanie') {
+          const bBot = makeRing(headY + 0.218, 0.140, 0.148, 6, -0.006);
+          const bMid = makeRing(headY + 0.305, 0.124, 0.134, 6, -0.012);
+          addPart(createLoftGeometry([bBot, bMid], { topApex: [0, headY + 0.365, -0.024], closeBottom: true }), matHair, 'Beanie', 'Hair / Headwear', jHead, [0, headY, 0]);
+        } else if (state.headwear === 'cap') {
+          const bBot = makeRing(headY + 0.225, 0.138, 0.146, 6, -0.004);
+          const bTop = makeRing(headY + 0.300, 0.124, 0.134, 6, -0.004);
+          addPart(createLoftGeometry([bBot, bTop], { topApex: [0, headY + 0.342, -0.004], closeBottom: true }), matHair, 'CapCrown', 'Hair / Headwear', jHead, [0, headY, 0]);
+          // Cap visor
+          const vBack  = makeRing(headY + 0.226, 0.105, 0.014, 4, 0.125, 0, Math.PI / 4);
+          const vFront = makeRing(headY + 0.218, 0.088, 0.012, 4, 0.235, 0, Math.PI / 4);
+          addPart(createLoftGeometry([vBack, vFront], { closeTop: true }), matSecondary, 'CapVisor', 'Hair / Headwear', jHead, [0, headY, 0]);
+        } else if (modestCoverActive) {
+          const isLong = state.headwear === 'long_khimar';
+          const hBot = makeRing(headY + 0.042, 0.142, 0.146, 6, -0.022);
+          const hMid = makeRing(headY + 0.172, 0.148, 0.156, 6, -0.022);
+          const hTop = makeRing(headY + 0.276, 0.136, 0.148, 6, -0.016);
+          hMid[3][2] -= 0.068;
+          hBot[3][2] -= 0.042;
+          addPart(createLoftGeometry([hBot, hMid, hTop], { topApex: [0, headY + 0.340, -0.014] }), matHair, 'HijabCrown', 'Hair / Headwear', jHead, [0, headY, 0]);
+
+          const drapeTopY = headY + 0.025;
+          const drapeBotY = isLong ? pelvisY + torsoH * 0.22 : pelvisY + torsoH * 0.56;
+          const dTop = makeRing(drapeTopY, 0.135 * tw, 0.128 * tw, 6, -0.012);
+          const dMid = makeRing((drapeTopY + drapeBotY) * 0.52, 0.224 * sw, 0.172 * tw, 6, -0.010);
+          const dBot = makeRing(drapeBotY, (isLong ? 0.268 : 0.240) * sw, (isLong ? 0.198 : 0.178) * tw, 6, -0.006);
+          addPart(createLoftGeometry([dBot, dMid, dTop]), matHair, isLong ? 'LongKhimarDrape' : 'HijabDrape', 'Hair / Headwear', jTorso, [0, chestY, 0]);
+        }
+
+        // ---------------------------------------------------------------------
+        // C. TORSO, DRESS & OUTFIT SHELLS (ATTACHED TO TORSO / PELVIS JOINTS)
+        // ---------------------------------------------------------------------
+        const outfit = isMannequin ? 'mannequin' : state.outfit;
+        const isFullRobe    = (outfit === 'thobe' || outfit === 'abaya' || outfit === 'jilbab');
+        const isSkirtOutfit = (outfit === 'baju_kurung');
+        const isShortSleeve = (outfit === 'casual_tee' || outfit === 'casual_dress');
+
+        const torsoTopY = pelvisY + torsoH * 0.94;
+        const waistY    = pelvisY + torsoH * 0.18;
+
+        if (isFullRobe) {
+          // Full-length modest robe (Thobe / Abaya / Jilbab)
+          const rShld  = makeRing(torsoTopY, 0.185 * sw, 0.125 * tw, 6, -0.004);
+          const rChest = makeRing(chestY,    0.182 * tw, 0.132 * tw, 6,  0.002);
+          const rWaist = makeRing(waistY,    0.175 * tw * hf, 0.138 * tw, 6, 0.002);
+          const rHem   = makeRing(0.08,      (isFemale ? 0.275 : 0.225) * tw * hf, (isFemale ? 0.215 : 0.175) * tw, 6, 0.004);
+          addPart(createLoftGeometry([rHem, rWaist, rChest, rShld], { closeTop: true }), matPrimary, 'RobeBody', 'Torso / Dress', jTorso, [0, chestY, 0]);
+        } else {
+          // Tunic / Shirt / Jacket / Mannequin Torso
+          const hemY = (outfit === 'kurta' || outfit === 'baju_kurung' || outfit === 'tunic_boots' || outfit === 'casual_dress')
+            ? pelvisY - 0.16 * ll
+            : (outfit === 'baju_melayu' || outfit === 'jacket' || outfit === 'suit' || outfit === 'blazer')
+              ? pelvisY - 0.05 * ll
+              : pelvisY + 0.02 * ll;
+
+          const hemFlare = (outfit === 'tunic_boots' || outfit === 'casual_dress' || outfit === 'baju_kurung') ? 1.24 * hf : 1.04 * hf;
+          const rShld  = makeRing(torsoTopY, 0.185 * sw, 0.124 * tw, 6, -0.004);
+          const rChest = makeRing(chestY,    0.178 * tw, 0.130 * tw, 6,  0.002);
+          const rWaist = makeRing(waistY,    0.162 * tw, 0.122 * tw, 6,  0.002);
+          const rHem   = makeRing(hemY,      0.172 * tw * hemFlare, 0.134 * tw * hemFlare, 6, 0.004);
+          addPart(createLoftGeometry([rHem, rWaist, rChest, rShld], { closeTop: true, closeBottom: true }), matPrimary, 'TorsoShell', 'Torso / Dress', jTorso, [0, chestY, 0]);
+
+          // Sampin wrap for Male Baju Melayu
+          if (outfit === 'baju_melayu') {
+            const sTop = makeRing(pelvisY + 0.08 * th, 0.184 * tw, 0.142 * tw, 6, 0.004);
+            const sBot = makeRing(pelvisY - 0.18 * ll, 0.200 * tw, 0.154 * tw, 6, 0.004);
+            addPart(createLoftGeometry([sBot, sTop]), matSecondary, 'SampinWrap', 'Torso / Dress', jPelvis, [0, pelvisY, 0]);
+          }
+
+          // Modest long skirt for Female Baju Kurung
+          if (isSkirtOutfit) {
+            const skTop = makeRing(pelvisY + 0.04, 0.185 * tw, 0.144 * tw, 6, 0.004);
+            const skBot = makeRing(0.08,           0.245 * tw * hf, 0.192 * tw, 6, 0.004);
+            addPart(createLoftGeometry([skBot, skTop]), matSecondary, 'KurungSkirt', 'Torso / Dress', jPelvis, [0, pelvisY, 0]);
+          }
+
+          // Collar / Tie accent for Suit, Blazer, Jacket, Tunic
+          if (outfit === 'suit' || outfit === 'blazer' || outfit === 'tunic_boots') {
+            const cBot = makeRing(torsoTopY - 0.03, 0.105 * tw, 0.095 * tw, 6, 0.004);
+            const cTop = makeRing(torsoTopY + 0.04, 0.092 * tw, 0.085 * tw, 6, 0.004);
+            addPart(createLoftGeometry([cBot, cTop]), matSecondary, 'CollarRoll', 'Torso / Dress', jTorso, [0, chestY, 0]);
+          }
+        }
+
+        // ---------------------------------------------------------------------
+        // D. ARTICULATED 3-PART ARMS (UPPER ARM -> ELBOW FOREARM+CUFF -> HAND)
+        // ---------------------------------------------------------------------
+        [-1, 1].forEach((side) => {
+          const shoulderJoint = side < 0 ? jLShoulder : jRShoulder;
+          const elbowJoint    = side < 0 ? jLElbow    : jRElbow;
+          const handJoint     = side < 0 ? jLHand     : jRHand;
+          const tag           = side < 0 ? 'L' : 'R';
+          const slvW          = (isFemale ? 0.060 : 0.066) * lt;
+
+          // 1) Upper Arm (attached to Shoulder joint, from y=0.02 down to elbow y=-upperArmL)
+          const uTop = makeRing(0.02,       slvW,        slvW * 0.92, 6, 0, 0);
+          const uBot = makeRing(-upperArmL, slvW * 0.86, slvW * 0.82, 6, 0, 0);
+          addPart(createLoftGeometry([uBot, uTop], { closeBottom: true }), matPrimary, `UpperArm_${tag}`, 'Arms', shoulderJoint);
+
+          // 2) Forearm + Cuff (attached to Elbow joint, from y=0.015 down to wrist y=-forearmL)
+          const forearmMat = isShortSleeve ? matSkin : matPrimary;
+          const fTop = makeRing(0.015,               slvW * 0.82, slvW * 0.78, 6, 0, 0);
+          const fBot = makeRing(-forearmL + 0.035,   slvW * 0.68, slvW * 0.66, 6, 0, 0);
+          addPart(createLoftGeometry([fBot, fTop], { closeTop: true }), forearmMat, `Forearm_${tag}`, 'Arms', elbowJoint);
+
+          // Wrist Cuff (on Elbow joint near wrist)
+          const cTop = makeRing(-forearmL + 0.042, slvW * 0.78, slvW * 0.74, 4, 0, 0, Math.PI / 4);
+          const cBot = makeRing(-forearmL,         slvW * 0.74, slvW * 0.70, 4, 0, 0, Math.PI / 4);
+          addPart(createLoftGeometry([cBot, cTop]), isShortSleeve ? matSkin : matSecondary, `Cuff_${tag}`, 'Arms', elbowJoint);
+
+          // 3) Hand (attached to Hand joint, local y=0 down to fingertips)
+          const hTop = makeRing(0.008,      0.036 * lt, 0.026 * lt, 4, 0, 0, Math.PI / 4);
+          const hTip = makeRing(-0.13 * al, 0.022 * lt, 0.012 * lt, 4, 0.005, 0, Math.PI / 4);
+          addPart(createLoftGeometry([hTip, hTop], { closeTop: true, closeBottom: true }), matSkin, `Hand_${tag}`, 'Arms', handJoint);
+        });
+
+        // ---------------------------------------------------------------------
+        // E. LEGS (THIGH ON HIP, SHIN ON KNEE, FOOTWEAR ON FOOT JOINT)
+        // ---------------------------------------------------------------------
+        [-1, 1].forEach((side) => {
+          const hipParent  = side < 0 ? jLHip  : jRHip;
+          const kneeParent = side < 0 ? jLKnee : jRKnee;
+          const footParent = side < 0 ? jLFoot : jRFoot;
+          const legMat = (outfit === 'casual_dress') ? matSkin : matSecondary;
+
+          if (!isFullRobe && !isSkirtOutfit) {
+            // Thigh (pelvisY down to kneeY)
+            const tTop = makeRing(0.02,          0.080 * tw * lt, 0.078 * tw * lt, 6, 0, 0);
+            const tBot = makeRing(kneeY - pelvisY, 0.066 * tw * lt, 0.066 * tw * lt, 6, 0, 0);
+            addPart(createLoftGeometry([tBot, tTop]), legMat, side < 0 ? 'Thigh_L' : 'Thigh_R', 'Legs / Footwear', hipParent);
+
+            // Shin (kneeY down to ankle)
+            const shTop = makeRing(0.01,         0.064 * tw * lt, 0.064 * tw * lt, 6, 0, 0);
+            const shBot = makeRing(0.08 - kneeY, 0.054 * tw * lt, 0.054 * tw * lt, 6, 0, 0);
+            addPart(createLoftGeometry([shBot, shTop]), outfit === 'tunic_boots' ? matFootwear : legMat, side < 0 ? 'Shin_L' : 'Shin_R', 'Legs / Footwear', kneeParent);
+          }
+
+          // Footwear wedge attached to Foot joint (local y=0 is ankle/footY)
+          const fw = (isFemale ? 0.038 : 0.044) * lt;
+          const hw = (isFemale ? 0.042 : 0.048) * lt;
+          const yBot = 0.002 - footY;
+          const yToe = 0.036 - footY;
+          const yTop = 0.082 - footY;
+          const toeRing = [
+            [-fw, yBot, 0.125], [-fw * 0.88, yToe, 0.118],
+            [ fw * 0.88, yToe, 0.118], [ fw, yBot, 0.125]
+          ];
+          const heelRing = [
+            [-hw, yBot, -0.058], [-hw, yTop, -0.006],
+            [ hw, yTop, -0.006], [ hw, yBot, -0.058]
+          ];
+          addPart(createLoftGeometry([toeRing, heelRing], { closeBottom: true, closeTop: true }), matFootwear, side < 0 ? 'Foot_L' : 'Foot_R', 'Legs / Footwear', footParent);
+        });
+
+        updateTelemetry();
+      }
+
+      function updateTelemetry() {
+        let totalTris = 0;
+        let totalVerts = 0;
+        character.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) {
+            const g = obj.geometry;
+            totalVerts += g.attributes.position.count;
+            totalTris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+          }
+        });
+        const roundedTris = Math.round(totalTris);
+        document.getElementById('stat-tris').textContent = `${roundedTris} TRIS`;
+        document.getElementById('step3-tri-badge').textContent = `${roundedTris} TRIS`;
+        document.getElementById('step3-vert-badge').textContent = `Non-indexed flat-faceted vertices: ${totalVerts}`;
+
+        const bdList = document.getElementById('tri-breakdown-list');
+        bdList.innerHTML = '';
+        Object.entries(triBreakdown).forEach(([k, v]) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between text-slate-300';
+          row.innerHTML = `<span>${k}</span><span class="text-teal-300 font-semibold">${Math.round(v)} tris</span>`;
+          bdList.appendChild(row);
+        });
+      }
+
+      // =========================================================================
+      // 9. STEP 8: SENTENCE-DRIVEN 10-POSE ENGINE (DRIVING THE 14-POINT RIG)
+      // =========================================================================
+      const POSE_LIBRARY = {
+        GREET: {
+          label: 'GREET',
+          keywords: /\b(hello|welcome|salam|assalamualaikum|greet|hi)\b/i,
+          rootPos: [0, 0.0, 0], rootRot: [0, 0.06, 0], torso: [0.06, 0.0, 0.0], neck: [0.04, 0.0, 0.0], head: [0.04, 0.0, 0.0],
+          lArm: [-0.36, 0.25, -0.25], lElbow: [-1.15, 0.0, 0.45], lHand: [0.0, 0.0, 0.0],
+          rArm: [-0.42, -0.28, 0.28], rElbow: [-1.25, 0.0, -0.48], rHand: [0.0, 0.0, 0.0],
+          lHip: [0.02, 0, -0.02], rHip: [-0.02, 0, 0.02], lKnee: [0.0, 0, 0], rKnee: [0.0, 0, 0], lFoot: [0, 0, 0], rFoot: [0, 0, 0]
+        },
+        WAVE: {
+          label: 'WAVE',
+          keywords: /\b(hey|wave|morning|friend|watching)\b/i,
+          rootPos: [0, 0.0, 0], rootRot: [0, 0.08, 0], torso: [0.02, -0.08, -0.05], neck: [-0.02, 0.06, 0.05], head: [-0.02, 0.10, 0.06],
+          lArm: [0.12, 0.0, -0.26], lElbow: [-0.35, 0.0, 0.0], lHand: [0.0, 0.0, 0.0],
+          rArm: [-0.25, 0.18, 2.25], rElbow: [-0.15, 0.0, 0.65], rHand: [0.0, 0.0, 0.15],
+          lHip: [0.04, 0, -0.03], rHip: [-0.06, 0, 0.05], lKnee: [0.0, 0, 0], rKnee: [0.08, 0, 0], lFoot: [0, 0, 0], rFoot: [-0.08, 0, 0], waveArm: true
+        },
+        POINT: {
+          label: 'POINT',
+          keywords: /\b(look|here|there|see|action|rig|show)\b/i,
+          rootPos: [0, -0.01, 0], rootRot: [0, -0.20, 0], torso: [0.10, 0.20, -0.04], neck: [0.04, 0.08, 0.0], head: [0.04, 0.12, -0.04],
+          lArm: [0.22, 0.10, -0.34], lElbow: [-0.65, 0.0, 0.0], lHand: [0.0, 0.0, 0.0],
+          rArm: [-1.18, -0.18, 0.26], rElbow: [-0.22, 0.0, 0.0], rHand: [-0.15, 0.0, 0.0],
+          lHip: [0.14, 0, -0.04], rHip: [-0.18, 0, 0.04], lKnee: [0.06, 0, 0], rKnee: [0.18, 0, 0], lFoot: [-0.06, 0, 0], rFoot: [-0.14, 0, 0]
+        },
+        THINKING: {
+          label: 'THINKING',
+          keywords: /\b(think|wait|hmm|wonder|shader|best|moment)\b/i,
+          rootPos: [0, -0.01, 0], rootRot: [0, 0.12, 0], torso: [0.06, -0.10, 0.06], neck: [0.08, -0.06, -0.06], head: [0.08, -0.10, -0.08],
+          lArm: [-0.25, 0.18, -0.18], lElbow: [-1.05, 0.0, 0.45], lHand: [0.0, 0.0, 0.0],
+          rArm: [-0.95, -0.22, 0.22], rElbow: [-1.65, 0.0, -0.35], rHand: [0.15, 0.0, 0.0],
+          lHip: [-0.06, 0, -0.04], rHip: [0.08, 0, 0.04], lKnee: [0.08, 0, 0], rKnee: [0.0, 0, 0], lFoot: [-0.05, 0, 0], rFoot: [0, 0, 0]
+        },
+        SHRUG: {
+          label: 'SHRUG',
+          keywords: /\b(should|which|slice|solid|what|why|shrug|\?)\b/i,
+          rootPos: [0, -0.01, 0], rootRot: [0, 0.0, 0], torso: [-0.05, 0.04, 0.04], neck: [-0.02, 0.04, 0.08], head: [-0.04, 0.06, 0.10],
+          lArm: [-0.30, -0.20, -0.78], lElbow: [-1.18, 0.0, -0.35], lHand: [0.30, 0.0, -0.25],
+          rArm: [-0.30, 0.20, 0.78], rElbow: [-1.18, 0.0, 0.35], rHand: [0.30, 0.0, 0.25],
+          lHip: [0.04, 0, -0.08], rHip: [-0.04, 0, 0.08], lKnee: [0.04, 0, 0], rKnee: [0.04, 0, 0], lFoot: [0, 0, 0], rFoot: [0, 0, 0]
+        },
+        CHEER: {
+          label: 'CHEER',
+          keywords: /\b(cheer|ps1|graphics|happy|yay|crisp|let's|awesome)\b/i,
+          rootPos: [0, 0.11, 0], rootRot: [0, 0.06, 0], torso: [-0.12, 0.0, 0.02], neck: [-0.08, 0.0, -0.02], head: [-0.10, 0.0, -0.03],
+          lArm: [-0.26, -0.12, -2.45], lElbow: [-0.42, 0.0, 0.22], lHand: [0.0, 0.0, 0.0],
+          rArm: [-0.26, 0.12, 2.45], rElbow: [-0.42, 0.0, -0.22], rHand: [0.0, 0.0, 0.0],
+          lHip: [0.24, 0, -0.10], rHip: [-0.18, 0, 0.10], lKnee: [0.35, 0, 0], rKnee: [0.22, 0, 0], lFoot: [0.20, 0, 0], rFoot: [0.18, 0, 0]
+        },
+        BOW: {
+          label: 'BOW',
+          keywords: /\b(bow|thank|thanks|polite|bye|farewell)\b/i,
+          rootPos: [0, -0.03, 0.02], rootRot: [0, 0.0, 0], torso: [0.54, 0.0, 0.0], neck: [0.12, 0.0, 0.0], head: [0.10, 0.0, 0.0],
+          lArm: [0.14, -0.12, -0.34], lElbow: [-0.45, 0.0, 0.20], lHand: [0.0, 0.0, 0.0],
+          rArm: [0.14, 0.12, 0.34], rElbow: [-0.45, 0.0, -0.20], rHand: [0.0, 0.0, 0.0],
+          lHip: [-0.10, 0, -0.03], rHip: [0.10, 0, 0.03], lKnee: [0.12, 0, 0], rKnee: [0.12, 0, 0], lFoot: [-0.10, 0, 0], rFoot: [-0.10, 0, 0]
+        },
+        STRIDE: {
+          label: 'STRIDE',
+          keywords: /\b(walk|step|move|march|travel|ahead)\b/i,
+          rootPos: [0, 0.02, 0], rootRot: [0, 0.0, 0], torso: [0.10, 0.16, 0.03], neck: [-0.03, -0.05, 0.0], head: [-0.02, -0.07, 0.0],
+          lArm: [-0.52, 0.0, -0.20], lElbow: [-0.72, 0.0, 0.0], lHand: [0.0, 0.0, 0.0],
+          rArm: [0.48, 0.0, 0.20], rElbow: [-0.58, 0.0, 0.0], rHand: [0.0, 0.0, 0.0],
+          lHip: [0.34, 0, -0.02], rHip: [-0.36, 0, 0.02], lKnee: [0.14, 0, 0], rKnee: [0.48, 0, 0], lFoot: [-0.14, 0, 0], rFoot: [0.18, 0, 0]
+        },
+        HERO: {
+          label: 'HERO',
+          keywords: /\b(hero|ready|stand|strong|proud|bold)\b/i,
+          rootPos: [0, 0.0, 0], rootRot: [0, -0.14, 0], torso: [-0.08, 0.10, -0.04], neck: [-0.04, 0.05, 0.02], head: [-0.04, 0.07, 0.02],
+          lArm: [0.10, 0.15, -0.68], lElbow: [-0.25, 0.0, 1.15], lHand: [0.0, 0.0, 0.0],
+          rArm: [0.10, -0.15, 0.68], rElbow: [-0.25, 0.0, -1.15], rHand: [0.0, 0.0, 0.0],
+          lHip: [0.06, 0, -0.14], rHip: [-0.06, 0, 0.14], lKnee: [0.0, 0, 0], rKnee: [0.0, 0, 0], lFoot: [0, 0, 0], rFoot: [0, 0, 0]
+        },
+        A_POSE: {
+          label: 'A-POSE',
+          keywords: /\b(rest|neutral|calm|reset|pose)\b/i,
+          rootPos: [0, 0.0, 0], rootRot: [0, 0.0, 0], torso: [0.0, 0.0, 0.0], neck: [0.0, 0.0, 0.0], head: [0.0, 0.0, 0.0],
+          lArm: [0.0, 0.0, -0.42], lElbow: [-0.08, 0.0, 0.0], lHand: [0.0, 0.0, 0.0],
+          rArm: [0.0, 0.0, 0.42], rElbow: [-0.08, 0.0, 0.0], rHand: [0.0, 0.0, 0.0],
+          lHip: [0.0, 0, 0.0], rHip: [0.0, 0, 0.0], lKnee: [0.0, 0, 0], rKnee: [0.0, 0, 0], lFoot: [0, 0, 0], rFoot: [0, 0, 0]
+        }
+      };
+
+      const POSE_KEYS = Object.keys(POSE_LIBRARY);
+      const currentPoseState = {
+        rootPos: new THREE.Vector3(), rootRot: new THREE.Vector3(),
+        torso: new THREE.Vector3(), neck: new THREE.Vector3(), head: new THREE.Vector3(),
+        lArm: new THREE.Vector3(), lElbow: new THREE.Vector3(), lHand: new THREE.Vector3(),
+        rArm: new THREE.Vector3(), rElbow: new THREE.Vector3(), rHand: new THREE.Vector3(),
+        lHip: new THREE.Vector3(), rHip: new THREE.Vector3(),
+        lKnee: new THREE.Vector3(), rKnee: new THREE.Vector3(),
+        lFoot: new THREE.Vector3(), rFoot: new THREE.Vector3()
+      };
+
+      const poseEngine = {
+        sentences: [],
+        activeIndex: 0,
+        isPlaying: false, // Activates automatically when entering Step 8 or clicking Play
+        snappyMode: false,
+        subtitlesOn: false,
+        autoAdvanceSec: 2.6,
+        elapsedInSentence: 0,
+        snappyAccumulator: 0,
+        totalTime: 0
+      };
+
+      function splitIntoSentences(rawText) {
+        const normalized = rawText.replace(/\r\n/g, '\n').trim();
+        if (!normalized) return [];
+        const lines = normalized.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+        const out = [];
+        for (const line of lines) {
+          const matches = line.match(/[^.!?]+(?:\.{3}|[.!?]+)?/g);
+          if (matches) {
+            for (const m of matches) {
+              const cleaned = m.trim();
+              if (cleaned) out.push(cleaned);
+            }
+          }
+        }
+        return out;
+      }
+
+      function assignPosesToSentences(sentenceTexts, randomize = false) {
+        const assigned = [];
+        const usedSet = new Set();
+        let prevPose = null;
+        let cycleCursor = 0;
+        const fallbackOrder = [...POSE_KEYS];
+
+        if (randomize) {
+          for (let i = fallbackOrder.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [fallbackOrder[i], fallbackOrder[j]] = [fallbackOrder[j], fallbackOrder[i]];
+          }
+        }
+
+        for (const text of sentenceTexts) {
+          let chosen = null;
+          if (!randomize) {
+            for (const key of POSE_KEYS) {
+              if (key !== prevPose && POSE_LIBRARY[key].keywords.test(text)) {
+                chosen = key;
+                break;
+              }
+            }
+          }
+          if (!chosen) {
+            for (let tries = 0; tries < fallbackOrder.length * 2; tries++) {
+              const cand = fallbackOrder[cycleCursor % fallbackOrder.length];
+              cycleCursor++;
+              if (cand !== prevPose && (!usedSet.has(cand) || usedSet.size >= POSE_KEYS.length)) {
+                chosen = cand;
+                break;
+              }
+            }
+          }
+          if (!chosen || chosen === prevPose) chosen = POSE_KEYS.find((k) => k !== prevPose) || 'A_POSE';
+          usedSet.add(chosen);
+          if (usedSet.size >= POSE_KEYS.length) usedSet.clear();
+          prevPose = chosen;
+          assigned.push({ text, poseKey: chosen });
+        }
+        return assigned;
+      }
+
+      function applyRigTransforms(timeSec) {
+        const activeItem = poseEngine.sentences[poseEngine.activeIndex];
+        const activePose = (poseEngine.isPlaying || currentStep === 8) && activeItem
+          ? POSE_LIBRARY[activeItem.poseKey]
+          : POSE_LIBRARY.A_POSE;
+
+        const r = state.rigEnabled;
+        const breathY = r.pelvis ? Math.sin(timeSec * 2.6) * 0.005 : 0;
+        const waveOsc = (poseEngine.isPlaying || currentStep === 8) && activePose && activePose.waveArm
+          ? Math.sin(timeSec * 8.5) * 0.24 : 0;
+
+        // Step 2 manual joint test offsets (in radians)
+        const deg     = Math.PI / 180;
+        const tSpine  = state.rigTest.spine * deg;
+        const tNeck   = state.rigTest.neck * deg;
+        const tHead   = state.rigTest.head * deg;
+        const tArms   = state.rigTest.arms * deg;
+        const tElbows = state.rigTest.elbows * deg;
+        const tKnees  = state.rigTest.knees * deg;
+        const adj = (id) => state.jointAdjust[id] || { rx: 0, ry: 0, rz: 0 };
+
+        // Strictly enforce rigEnabled locks for every single one of the 14 joints
+        if (r.pelvis) {
+          const a = adj('pelvis');
+          character.position.set(currentPoseState.rootPos.x, currentPoseState.rootPos.y + breathY, currentPoseState.rootPos.z);
+          character.rotation.set(currentPoseState.rootRot.x + a.rx * deg, currentPoseState.rootRot.y + a.ry * deg, currentPoseState.rootRot.z + a.rz * deg);
+        } else {
+          character.position.set(0, 0, 0);
+          character.rotation.set(0, 0, 0);
+        }
+
+        if (r.torso) {
+          const a = adj('torso');
+          jTorso.rotation.set(currentPoseState.torso.x + tSpine + a.rx * deg, currentPoseState.torso.y + a.ry * deg, currentPoseState.torso.z + a.rz * deg);
+        } else jTorso.rotation.set(0, 0, 0);
+
+        if (r.neck) {
+          const a = adj('neck');
+          jNeck.rotation.set(currentPoseState.neck.x + tNeck + a.rx * deg, currentPoseState.neck.y + a.ry * deg, currentPoseState.neck.z + a.rz * deg);
+        } else jNeck.rotation.set(0, 0, 0);
+
+        if (r.head) {
+          const a = adj('head');
+          jHead.rotation.set(currentPoseState.head.x + a.rx * deg, currentPoseState.head.y + tHead + a.ry * deg, currentPoseState.head.z + a.rz * deg);
+        } else jHead.rotation.set(0, 0, 0);
+
+        if (r.lShoulder) {
+          const a = adj('lShoulder');
+          jLShoulder.rotation.set(currentPoseState.lArm.x + a.rx * deg, currentPoseState.lArm.y + a.ry * deg, currentPoseState.lArm.z - tArms + a.rz * deg);
+        } else jLShoulder.rotation.set(0, 0, 0);
+
+        if (r.lElbow) {
+          const a = adj('lElbow');
+          jLElbow.rotation.set(currentPoseState.lElbow.x - tElbows + a.rx * deg, currentPoseState.lElbow.y + a.ry * deg, currentPoseState.lElbow.z + a.rz * deg);
+        } else jLElbow.rotation.set(0, 0, 0);
+
+        if (r.lHand) {
+          const a = adj('lHand');
+          jLHand.rotation.set(currentPoseState.lHand.x + a.rx * deg, currentPoseState.lHand.y + a.ry * deg, currentPoseState.lHand.z + a.rz * deg);
+        } else jLHand.rotation.set(0, 0, 0);
+
+        if (r.rShoulder) {
+          const a = adj('rShoulder');
+          jRShoulder.rotation.set(currentPoseState.rArm.x + a.rx * deg, currentPoseState.rArm.y + a.ry * deg, currentPoseState.rArm.z + tArms + a.rz * deg);
+        } else jRShoulder.rotation.set(0, 0, 0);
+
+        if (r.rElbow) {
+          const a = adj('rElbow');
+          jRElbow.rotation.set(currentPoseState.rElbow.x - tElbows + a.rx * deg, currentPoseState.rElbow.y + a.ry * deg, currentPoseState.rElbow.z + waveOsc + a.rz * deg);
+        } else jRElbow.rotation.set(0, 0, 0);
+
+        if (r.rHand) {
+          const a = adj('rHand');
+          jRHand.rotation.set(currentPoseState.rHand.x + a.rx * deg, currentPoseState.rHand.y + a.ry * deg, currentPoseState.rHand.z + waveOsc * 0.5 + a.rz * deg);
+        } else jRHand.rotation.set(0, 0, 0);
+
+        if (r.lKnee) {
+          const a = adj('lKnee');
+          jLHip.rotation.set(currentPoseState.lHip.x - tKnees * 0.45, currentPoseState.lHip.y, currentPoseState.lHip.z);
+          jLKnee.rotation.set(currentPoseState.lKnee.x + tKnees + a.rx * deg, a.ry * deg, a.rz * deg);
+        } else {
+          jLHip.rotation.set(0, 0, 0);
+          jLKnee.rotation.set(0, 0, 0);
+        }
+
+        if (r.lFoot) {
+          const a = adj('lFoot');
+          jLFoot.rotation.set(currentPoseState.lFoot.x + a.rx * deg, currentPoseState.lFoot.y + a.ry * deg, currentPoseState.lFoot.z + a.rz * deg);
+        } else jLFoot.rotation.set(0, 0, 0);
+
+        if (r.rKnee) {
+          const a = adj('rKnee');
+          jRHip.rotation.set(currentPoseState.rHip.x - tKnees * 0.45, currentPoseState.rHip.y, currentPoseState.rHip.z);
+          jRKnee.rotation.set(currentPoseState.rKnee.x + tKnees + a.rx * deg, a.ry * deg, a.rz * deg);
+        } else {
+          jRHip.rotation.set(0, 0, 0);
+          jRKnee.rotation.set(0, 0, 0);
+        }
+
+        if (r.rFoot) {
+          const a = adj('rFoot');
+          jRFoot.rotation.set(currentPoseState.rFoot.x + a.rx * deg, currentPoseState.rFoot.y + a.ry * deg, currentPoseState.rFoot.z + a.rz * deg);
+        } else jRFoot.rotation.set(0, 0, 0);
+      }
+
+      const tempTargetVec = new THREE.Vector3();
+      function updatePoseAnimation(dt) {
+        poseEngine.totalTime += dt;
+        if (poseEngine.isPlaying && poseEngine.sentences.length > 1) {
+          poseEngine.elapsedInSentence += dt;
+          if (poseEngine.elapsedInSentence >= poseEngine.autoAdvanceSec) {
+            poseEngine.elapsedInSentence = 0;
+            setActiveSentence((poseEngine.activeIndex + 1) % poseEngine.sentences.length);
+          }
+        }
+
+        const useSentencePose = (poseEngine.isPlaying || currentStep === 8);
+        const activeItem = poseEngine.sentences[poseEngine.activeIndex];
+        const target = (useSentencePose && activeItem) ? POSE_LIBRARY[activeItem.poseKey] : POSE_LIBRARY.A_POSE;
+
+        let alpha = 1 - Math.exp(-8.5 * dt);
+        let shouldStep = true;
+        if (poseEngine.snappyMode) {
+          poseEngine.snappyAccumulator += dt;
+          if (poseEngine.snappyAccumulator >= 0.095) {
+            poseEngine.snappyAccumulator = 0;
+            alpha = 0.58;
+          } else {
+            shouldStep = false;
+          }
+        }
+
+        if (shouldStep) {
+          Object.keys(currentPoseState).forEach((k) => {
+            tempTargetVec.set(...target[k]);
+            currentPoseState[k].lerp(tempTargetVec, alpha);
+          });
+          applyRigTransforms(poseEngine.totalTime);
+        }
+      }
+
+      // =========================================================================
+      // 10. STEPPER NAVIGATION & TOAST
+      // =========================================================================
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('opacity-0');
+        toastEl.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('opacity-100');
+          toastEl.classList.add('opacity-0');
+        }, 2100);
+      }
+
+      const stepperBar = document.getElementById('stepper-bar');
+      const stepPanels = Array.from({ length: 9 }, (_, i) => document.getElementById(`step-panel-${i + 1}`));
+      const btnPrevStep = document.getElementById('btn-prev-step');
+      const btnNextStep = document.getElementById('btn-next-step');
+
+      function buildStepperBar() {
+        stepperBar.innerHTML = '';
+        STEPS.forEach((st) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.step = st.num;
+          btn.className = 'step-pill rounded-md px-2.5 py-1 border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-100 hover:border-slate-600 cursor-pointer flex items-center gap-1.5';
+          btn.innerHTML = `<span class="w-4 h-4 rounded-full bg-slate-800 text-[9px] font-bold flex items-center justify-center">${st.num}</span><span>${st.pill}</span>`;
+          btn.addEventListener('click', () => goToStep(st.num));
+          stepperBar.appendChild(btn);
+        });
+      }
+
+      function goToStep(stepNum) {
+        currentStep = Math.max(1, Math.min(9, stepNum));
+        visitedSteps.add(currentStep);
+
+        const st = STEPS[currentStep - 1];
+        document.getElementById('stat-step').textContent = `STEP ${currentStep}/9`;
+        document.getElementById('inspector-step-badge').textContent = `Step ${currentStep} of 9`;
+        document.getElementById('inspector-process-tag').textContent = st.tag;
+        document.getElementById('inspector-step-title').textContent = st.title;
+        document.getElementById('inspector-step-desc').textContent = st.desc;
+        document.getElementById('footer-step-progress').textContent = `${currentStep} / 9`;
+
+        btnPrevStep.disabled = currentStep === 1;
+        btnNextStep.disabled = currentStep === 9;
+
+        stepPanels.forEach((panel, idx) => {
+          if (panel) panel.classList.toggle('hidden', idx + 1 !== currentStep);
+        });
+
+        stepperBar.querySelectorAll('.step-pill').forEach((btn) => {
+          const n = Number(btn.dataset.step);
+          btn.classList.toggle('active', n === currentStep);
+          btn.classList.toggle('done', n !== currentStep && visitedSteps.has(n));
+        });
+
+        // Smart step-entry behaviors matching the guided pipeline
+        if (currentStep === 2) {
+          setXRayVisible(true);
+        } else if (currentStep === 7 && !sliceState.userTouched) {
+          sliceState.enabled = true;
+          labelState.enabled = true;
+          applySliceState();
+          syncLabelUI();
+        } else if (currentStep === 8 && !poseEngine.userTouched) {
+          poseEngine.isPlaying = true;
+          poseEngine.subtitlesOn = true;
+          syncPoseUI();
+        } else if (currentStep === 9 && state.mannequinBaseMode) {
+          // Activate full character customization cleanly on entering Step 9
+          state.mannequinBaseMode = false;
+          state.headwear = 'songkok';
+          state.faceMode = 'generated';
+          applyThemePalette('emerald', false);
+          syncStep9UI();
+          syncMaterialsFromState();
+          rebuildCharacterGeometry();
+          showToast('Character Features Unlocked!');
+        }
+      }
+
+      btnPrevStep.addEventListener('click', () => goToStep(currentStep - 1));
+      btnNextStep.addEventListener('click', () => goToStep(currentStep + 1));
+
+      // =========================================================================
+      // 11. WIRE UP ALL 9 STEPS' CONTROLS
+      // =========================================================================
+
+      // --- STEP 1: BODY PROPORTIONS ---
+      const shapeKeys = ['headScale', 'neckLength', 'neckThickness', 'shoulderWidth', 'torsoWidth', 'torsoHeight', 'armLength', 'legLength', 'limbThickness'];
+
+      function syncShapeSlidersUI() {
+        shapeKeys.forEach((k) => {
+          const sl = document.getElementById(`slider-${k}`);
+          const vl = document.getElementById(`val-${k}`);
+          if (sl) sl.value = state.shape[k];
+          if (vl) vl.textContent = `${state.shape[k].toFixed(2)}×`;
+        });
+      }
+
+      shapeKeys.forEach((k) => {
+        const sl = document.getElementById(`slider-${k}`);
+        if (sl) {
+          sl.addEventListener('input', (e) => {
+            state.shape[k] = parseFloat(e.target.value);
+            const vl = document.getElementById(`val-${k}`);
+            if (vl) vl.textContent = `${state.shape[k].toFixed(2)}×`;
+            document.querySelectorAll('.archetype-btn').forEach((b) => b.classList.remove('active'));
+            rebuildCharacterGeometry();
+          });
+        }
+      });
+
+      document.querySelectorAll('.archetype-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const arch = ARCHETYPES[btn.getAttribute('data-archetype')];
+          if (!arch) return;
+          Object.assign(state.shape, arch);
+          syncShapeSlidersUI();
+          document.querySelectorAll('.archetype-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          rebuildCharacterGeometry();
+          showToast(`Archetype: ${btn.textContent}`);
+        });
+      });
+
+      document.getElementById('btn-reset-proportions').addEventListener('click', () => {
+        Object.assign(state.shape, ARCHETYPES.balanced);
+        syncShapeSlidersUI();
+        document.querySelectorAll('.archetype-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-archetype') === 'balanced'));
+        rebuildCharacterGeometry();
+        showToast('Proportions reset');
+      });
+
+      // --- STEP 2: 14-POINT RIGGED SKELETON & SELECTIVE RIG ADJUSTMENT ---
+      const btnXRay = document.getElementById('btn-xray-toggle');
+      function setXRayVisible(val) {
+        state.xrayEnabled = val;
+        xrayGroup.visible = val;
+        btnXRay.textContent = val ? 'X-Ray: ON' : 'X-Ray: OFF';
+        btnXRay.classList.toggle('active', val);
+      }
+      btnXRay.addEventListener('click', () => setXRayVisible(!state.xrayEnabled));
+
+      const jointListEl = document.getElementById('joint-list');
+      const statRiggedEl = document.getElementById('stat-rigged');
+      const step2RigBadge = document.getElementById('step2-rig-badge');
+      const selJointNameEl = document.getElementById('sel-joint-name');
+      const selJointCoordsEl = document.getElementById('sel-joint-coords');
+      const selJointStatusEl = document.getElementById('sel-joint-status');
+      const jointAdjTitleEl = document.getElementById('joint-adj-title');
+      const jointAdjLockedHint = document.getElementById('joint-adj-locked-hint');
+      const jointAdjSlidersWrap = document.getElementById('joint-adj-sliders');
+      const sliderJointRx = document.getElementById('slider-joint-rx');
+      const sliderJointRy = document.getElementById('slider-joint-ry');
+      const sliderJointRz = document.getElementById('slider-joint-rz');
+      const valJointRx = document.getElementById('val-joint-rx');
+      const valJointRy = document.getElementById('val-joint-ry');
+      const valJointRz = document.getElementById('val-joint-rz');
+
+      function syncSelectedJointAdjustUI() {
+        const selObj = SKELETON_14.find((j) => j.id === state.selectedJointId) || SKELETON_14[0];
+        const isOn = Boolean(state.rigEnabled[selObj.id]);
+        const a = state.jointAdjust[selObj.id] || { rx: 0, ry: 0, rz: 0 };
+
+        jointAdjTitleEl.textContent = `Adjust: ${selObj.label}`;
+        jointAdjLockedHint.classList.toggle('hidden', isOn);
+        jointAdjSlidersWrap.classList.toggle('opacity-40', !isOn);
+        sliderJointRx.disabled = !isOn;
+        sliderJointRy.disabled = !isOn;
+        sliderJointRz.disabled = !isOn;
+
+        sliderJointRx.value = a.rx; valJointRx.textContent = `${a.rx}°`;
+        sliderJointRy.value = a.ry; valJointRy.textContent = `${a.ry}°`;
+        sliderJointRz.value = a.rz; valJointRz.textContent = `${a.rz}°`;
+      }
+
+      function updateRigBadgesAndGroups() {
+        const count = SKELETON_14.filter((j) => state.rigEnabled[j.id]).length;
+        statRiggedEl.textContent = `RIGGED: ${count}/14`;
+        step2RigBadge.textContent = `${count} / 14 RIGGED`;
+
+        // Sync Group Quick-Toggle active states
+        document.querySelectorAll('.rig-group-btn').forEach((btn) => {
+          const grp = RIG_GROUPS[btn.getAttribute('data-rig-group')];
+          const allOn = grp.every((id) => state.rigEnabled[id]);
+          btn.classList.toggle('active', allOn);
+        });
+
+        // Sync Rig Preset highlight
+        document.querySelectorAll('.rig-preset-btn').forEach((btn) => {
+          const preset = RIG_PRESETS[btn.getAttribute('data-rig-preset')];
+          const matches = SKELETON_14.every((j) => Boolean(state.rigEnabled[j.id]) === Boolean(preset[j.id]));
+          btn.classList.toggle('active', matches);
+        });
+
+        // Sync Selected Joint status pill & per-joint adjustment sliders
+        const selObj = SKELETON_14.find((j) => j.id === state.selectedJointId) || SKELETON_14[0];
+        const isOn = Boolean(state.rigEnabled[selObj.id]);
+        selJointNameEl.textContent = selObj.label;
+        selJointStatusEl.textContent = isOn ? 'RIGGED' : 'LOCKED';
+        selJointStatusEl.className = isOn
+          ? 'px-1.5 py-0.5 rounded text-[9px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shrink-0'
+          : 'px-1.5 py-0.5 rounded text-[9px] font-semibold bg-slate-800 text-slate-400 border border-slate-700 shrink-0';
+
+        syncSelectedJointAdjustUI();
+      }
+
+      function renderJointList() {
+        jointListEl.innerHTML = '';
+        SKELETON_14.forEach((j) => {
+          const isSel = j.id === state.selectedJointId;
+          const isOn  = Boolean(state.rigEnabled[j.id]);
+          const a = state.jointAdjust[j.id];
+          const hasCustom = a && (a.rx !== 0 || a.ry !== 0 || a.rz !== 0);
+          const row = document.createElement('div');
+          row.className = `joint-row rounded px-2 py-1 border ${
+            isSel ? 'active' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800/80'
+          } flex items-center justify-between gap-2 text-[10px]`;
+
+          const leftWrap = document.createElement('div');
+          leftWrap.className = 'flex items-center gap-2 min-w-0 flex-1';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isOn;
+          cb.className = 'accent-cyan-400 cursor-pointer shrink-0';
+          cb.title = `Toggle rigging for ${j.label}`;
+          cb.addEventListener('change', (e) => {
+            e.stopPropagation();
+            state.rigEnabled[j.id] = cb.checked;
+            applyRigTransforms(poseEngine.totalTime);
+            renderJointList();
+          });
+
+          const labelBtn = document.createElement('button');
+          labelBtn.type = 'button';
+          labelBtn.className = 'text-left truncate flex-1 cursor-pointer flex items-center gap-1.5';
+          const dotColor = isSel ? '#fbbf24' : (isOn ? '#22d3ee' : '#475569');
+          labelBtn.innerHTML = `<span class="w-2 h-2 rounded-full inline-block shrink-0" style="background:${dotColor}"></span><span class="${isOn ? '' : 'line-through text-slate-500'}">${j.label}</span>`;
+          labelBtn.addEventListener('click', () => {
+            state.selectedJointId = j.id;
+            setXRayVisible(true);
+            renderJointList();
+          });
+
+          leftWrap.appendChild(cb);
+          leftWrap.appendChild(labelBtn);
+
+          const statusTag = document.createElement('span');
+          statusTag.className = isOn
+            ? (hasCustom ? 'text-[9px] text-amber-300 font-semibold shrink-0' : 'text-[9px] text-cyan-300 font-semibold shrink-0')
+            : 'text-[9px] text-slate-500 shrink-0';
+          statusTag.textContent = isOn ? (hasCustom ? 'ADJ' : 'ON') : 'LOCKED';
+
+          row.appendChild(leftWrap);
+          row.appendChild(statusTag);
+          jointListEl.appendChild(row);
+        });
+        updateRigBadgesAndGroups();
+      }
+      renderJointList();
+
+      [
+        { el: sliderJointRx, valEl: valJointRx, axis: 'rx' },
+        { el: sliderJointRy, valEl: valJointRy, axis: 'ry' },
+        { el: sliderJointRz, valEl: valJointRz, axis: 'rz' }
+      ].forEach(({ el, valEl, axis }) => {
+        el.addEventListener('input', (e) => {
+          const degVal = parseFloat(e.target.value);
+          state.jointAdjust[state.selectedJointId][axis] = degVal;
+          valEl.textContent = `${degVal}°`;
+          applyRigTransforms(poseEngine.totalTime);
+          renderJointList();
+        });
+      });
+
+      document.getElementById('btn-reset-joint-adj').addEventListener('click', () => {
+        state.jointAdjust[state.selectedJointId] = { rx: 0, ry: 0, rz: 0 };
+        applyRigTransforms(poseEngine.totalTime);
+        renderJointList();
+      });
+
+      document.querySelectorAll('.rig-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-rig-preset');
+          Object.assign(state.rigEnabled, RIG_PRESETS[key]);
+          applyRigTransforms(poseEngine.totalTime);
+          renderJointList();
+          showToast(`Rig Preset: ${btn.textContent}`);
+        });
+      });
+
+      document.querySelectorAll('.rig-group-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const groupKey = btn.getAttribute('data-rig-group');
+          const ids = RIG_GROUPS[groupKey];
+          const allOn = ids.every((id) => state.rigEnabled[id]);
+          ids.forEach((id) => { state.rigEnabled[id] = !allOn; });
+          applyRigTransforms(poseEngine.totalTime);
+          renderJointList();
+        });
+      });
+
+      ['spine', 'neck', 'head', 'arms', 'elbows', 'knees'].forEach((k) => {
+        const sl = document.getElementById(`slider-rig-${k}`);
+        const vl = document.getElementById(`val-rig-${k}`);
+        if (sl && vl) {
+          sl.addEventListener('input', (e) => {
+            state.rigTest[k] = parseFloat(e.target.value);
+            vl.textContent = `${state.rigTest[k]}°`;
+            applyRigTransforms(poseEngine.totalTime);
+          });
+        }
+      });
+
+      document.getElementById('btn-reset-rig-test').addEventListener('click', () => {
+        state.rigTest = { spine: 0, neck: 0, head: 0, arms: 0, elbows: 0, knees: 0 };
+        ['spine', 'neck', 'head', 'arms', 'elbows', 'knees'].forEach((k) => {
+          const sl = document.getElementById(`slider-rig-${k}`);
+          const vl = document.getElementById(`val-rig-${k}`);
+          if (sl) sl.value = 0;
+          if (vl) vl.textContent = '0°';
+        });
+        SKELETON_14.forEach((j) => {
+          state.jointAdjust[j.id] = { rx: 0, ry: 0, rz: 0 };
+        });
+        applyRigTransforms(poseEngine.totalTime);
+        renderJointList();
+        showToast('All rig adjustments reset');
+      });
+
+      // --- STEP 3: LOW POLY & FLAT SHADING ---
+      const btnFlatShading = document.getElementById('btn-flat-shading');
+      btnFlatShading.addEventListener('click', () => {
+        state.flatShading = !state.flatShading;
+        btnFlatShading.classList.toggle('active', state.flatShading);
+        document.getElementById('lbl-flat-shading').textContent = state.flatShading ? 'ON' : 'OFF';
+        syncMaterialsFromState();
+      });
+
+      const btnWireframe = document.getElementById('btn-wireframe');
+      btnWireframe.addEventListener('click', () => {
+        wireframeGroup.visible = !wireframeGroup.visible;
+        btnWireframe.classList.toggle('active', wireframeGroup.visible);
+        document.getElementById('lbl-wireframe').textContent = wireframeGroup.visible ? 'ON' : 'OFF';
+      });
+
+      const btnLighting = document.getElementById('btn-lighting');
+      btnLighting.addEventListener('click', () => {
+        state.isUnlit = !state.isUnlit;
+        materialPairs.forEach((pair) => {
+          const nextMat = state.isUnlit ? pair.unlitMat : pair.litMat;
+          pair.meshes.forEach((m) => { m.material = nextMat; });
+        });
+        btnLighting.classList.toggle('active', state.isUnlit);
+        document.getElementById('lbl-lighting').textContent = state.isUnlit ? 'Unlit Flat' : 'Lit Flat';
+      });
+
+      // --- STEP 4: 64-PIXEL TEXTURES ---
+      const btnTexToggle = document.getElementById('btn-tex-toggle');
+      btnTexToggle.addEventListener('click', () => {
+        state.texturesEnabled = !state.texturesEnabled;
+        btnTexToggle.classList.toggle('active', state.texturesEnabled);
+        btnTexToggle.textContent = state.texturesEnabled ? '64px: ON' : '64px: OFF';
+        syncMaterialsFromState();
+      });
+
+      document.getElementById('select-fabric-pattern').addEventListener('change', (e) => {
+        state.fabricPattern = e.target.value;
+        syncMaterialsFromState();
+      });
+
+      document.getElementById('btn-repaint-seed').addEventListener('click', () => {
+        state.texSeed = Math.floor(1000 + Math.random() * 8999);
+        document.getElementById('val-tex-seed').textContent = `#${state.texSeed}`;
+        syncMaterialsFromState();
+        showToast(`Repainted 64px textures (Seed #${state.texSeed})`);
+      });
+
+      // --- STEP 5: 270x480 RENDER & BACKDROP ---
+      const statRes = document.getElementById('stat-res');
+      document.querySelectorAll('.res-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [w, h] = btn.getAttribute('data-res').split('x').map(Number);
+          renderW = w; renderH = h;
+          renderer.setSize(renderW, renderH, false);
+          renderTarget.setSize(renderW, renderH);
+          ditherUniforms.uResolution.value.set(renderW, renderH);
+          overlayCanvas.width = renderW;
+          overlayCanvas.height = renderH;
+          overlayCtx.imageSmoothingEnabled = false;
+          camera.aspect = renderW / renderH;
+          camera.updateProjectionMatrix();
+          viewportStack.style.setProperty('--native-w', `${renderW}px`);
+          viewportStack.style.setProperty('--native-h', `${renderH}px`);
+          statRes.textContent = `${renderW}×${renderH}`;
+          document.querySelectorAll('.res-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          showToast(`Framebuffer: ${renderW}×${renderH}`);
+        });
+      });
+
+      let isNativeScale = false;
+      const btnScale = document.getElementById('btn-scale');
+      btnScale.addEventListener('click', () => {
+        isNativeScale = !isNativeScale;
+        viewportStack.classList.toggle('scale-fit', !isNativeScale);
+        viewportStack.classList.toggle('scale-native', isNativeScale);
+        btnScale.textContent = isNativeScale ? '1× Pixel-Perfect' : 'Fit Viewport';
+      });
+
+      const colorBgInput = document.getElementById('color-bg');
+      function applyBackgroundHex(hex, activeBtnId = null) {
+        scene.background.set(hex);
+        renderer.domElement.style.backgroundColor = hex;
+        viewportStack.style.backgroundColor = hex;
+        colorBgInput.value = hex;
+        const rgb = hexToRgb(hex);
+        const luma = rgb.r * 0.299 + rgb.g * 0.587 + rgb.b * 0.114;
+        wireMat.color.setHex(luma < 110 ? 0xe2e8f0 : 0x0f172a);
+        groundDisc.material.opacity = luma < 110 ? 0.34 : 0.16;
+        document.querySelectorAll('.bg-preset-btn').forEach((b) => b.classList.toggle('active', b.id === activeBtnId));
+      }
+      document.getElementById('btn-bg-sky').addEventListener('click', () => applyBackgroundHex(BG_PRESETS.sky, 'btn-bg-sky'));
+      document.getElementById('btn-bg-dark').addEventListener('click', () => applyBackgroundHex(BG_PRESETS.dark, 'btn-bg-dark'));
+      document.getElementById('btn-bg-backyard').addEventListener('click', () => applyBackgroundHex(BG_PRESETS.backyard, 'btn-bg-backyard'));
+      colorBgInput.addEventListener('input', (e) => applyBackgroundHex(e.target.value, null));
+
+      // --- STEP 6: VERTEX SNAP, BAYER DITHER & AUTO-ROTATE ---
+      const snapModes = {
+        off:    { enabled: 0.0, x: 270, y: 480 },
+        fine:   { enabled: 1.0, x: 270, y: 480 },
+        ps1:    { enabled: 1.0, x: 135, y: 240 },
+        chunky: { enabled: 1.0, x: 68,  y: 120 }
+      };
+      document.querySelectorAll('.snap-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cfg = snapModes[btn.getAttribute('data-snap')];
+          snapUniforms.uSnapEnabled.value = cfg.enabled;
+          snapUniforms.uSnapRes.value.set(cfg.x, cfg.y);
+          document.querySelectorAll('.snap-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      const ditherModes = {
+        off:   { enabled: 0.0, levels: 256.0 },
+        '5bit':{ enabled: 1.0, levels: 32.0 },
+        '4bit':{ enabled: 1.0, levels: 16.0 },
+        '3bit':{ enabled: 1.0, levels: 8.0 }
+      };
+      document.querySelectorAll('.dither-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cfg = ditherModes[btn.getAttribute('data-dither')];
+          ditherUniforms.uDitherEnabled.value = cfg.enabled;
+          ditherUniforms.uColorLevels.value = cfg.levels;
+          document.querySelectorAll('.dither-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      const btnHeaderSpin = document.getElementById('btn-header-spin');
+      const btnStep6Spin = document.getElementById('btn-step6-spin');
+      function setAutoRotate(val) {
+        controls.autoRotate = val;
+        btnHeaderSpin.classList.toggle('active', val);
+        btnStep6Spin.classList.toggle('active', val);
+        btnStep6Spin.textContent = val ? 'Auto-Rotate ON' : 'Auto-Rotate OFF';
+      }
+      btnHeaderSpin.addEventListener('click', () => setAutoRotate(!controls.autoRotate));
+      btnStep6Spin.addEventListener('click', () => setAutoRotate(!controls.autoRotate));
+
+      // --- STEP 7: SLICE IT OPEN & LABEL ONE PART ---
+      const sliceState = { enabled: false, axis: 'x', offset: 0.05, flipped: false, showGuide: true, userTouched: false };
+      const sliceAxisVectors = {
+        x: new THREE.Vector3(1, 0, 0),
+        y: new THREE.Vector3(0, 1, 0),
+        z: new THREE.Vector3(0, 0, 1),
+        diag: new THREE.Vector3(0.78, 0.62, 0.0).normalize()
+      };
+      const defaultPlaneNormal = new THREE.Vector3(0, 0, 1);
+
+      const btnSliceToggle = document.getElementById('btn-slice-toggle');
+      const sliceAxisBtns = document.querySelectorAll('[data-slice-axis]');
+      const sliderSlicePos = document.getElementById('slider-slice-pos');
+      const slicePosVal = document.getElementById('slice-pos-val');
+      const btnSliceFlip = document.getElementById('btn-slice-flip');
+      const btnSliceGuide = document.getElementById('btn-slice-guide');
+      const statSlice = document.getElementById('stat-slice');
+
+      function applySliceState() {
+        const axisDir = sliceAxisVectors[sliceState.axis] || sliceAxisVectors.x;
+        const normal = axisDir.clone().negate();
+        let constant = axisDir.dot(SLICE_CENTER) + sliceState.offset;
+        if (sliceState.flipped) { normal.negate(); constant = -constant; }
+
+        slicePlane.set(normal, constant);
+        const planes = sliceState.enabled ? activeClippingPlanes : [];
+        materialPairs.forEach((pair) => {
+          pair.litMat.clippingPlanes = planes;
+          pair.unlitMat.clippingPlanes = planes;
+        });
+        wireMat.clippingPlanes = planes;
+        sliceUniforms.uSliceEnabled.value = sliceState.enabled ? 1.0 : 0.0;
+
+        sliceGuide.visible = sliceState.enabled && sliceState.showGuide;
+        sliceGuide.position.copy(SLICE_CENTER).addScaledVector(axisDir, sliceState.offset);
+        sliceGuide.quaternion.setFromUnitVectors(defaultPlaneNormal, axisDir);
+
+        const signedStr = (sliceState.offset >= 0 ? '+' : '') + sliceState.offset.toFixed(2);
+        slicePosVal.textContent = signedStr;
+        btnSliceToggle.textContent = sliceState.enabled ? 'ON' : 'OFF';
+        btnSliceToggle.classList.toggle('active', sliceState.enabled);
+        btnSliceFlip.classList.toggle('active', sliceState.flipped);
+        btnSliceGuide.classList.toggle('active', sliceState.showGuide);
+        btnSliceGuide.textContent = sliceState.showGuide ? 'Slice Guide: ON' : 'Slice Guide: OFF';
+        sliceAxisBtns.forEach((btn) => btn.classList.toggle('active', btn.getAttribute('data-slice-axis') === sliceState.axis));
+        statSlice.textContent = sliceState.enabled ? `${sliceState.axis.toUpperCase()} ${signedStr}` : 'Off';
+        statSlice.classList.toggle('text-teal-300', sliceState.enabled);
+        statSlice.classList.toggle('text-slate-400', !sliceState.enabled);
+      }
+
+      btnSliceToggle.addEventListener('click', () => { sliceState.userTouched = true; sliceState.enabled = !sliceState.enabled; applySliceState(); });
+      sliceAxisBtns.forEach((btn) => btn.addEventListener('click', () => {
+        sliceState.userTouched = true; sliceState.axis = btn.getAttribute('data-slice-axis'); sliceState.enabled = true; applySliceState();
+      }));
+      sliderSlicePos.addEventListener('input', (e) => {
+        sliceState.userTouched = true; sliceState.offset = parseFloat(e.target.value); sliceState.enabled = true; applySliceState();
+      });
+      btnSliceFlip.addEventListener('click', () => { sliceState.userTouched = true; sliceState.flipped = !sliceState.flipped; sliceState.enabled = true; applySliceState(); });
+      btnSliceGuide.addEventListener('click', () => { sliceState.showGuide = !sliceState.showGuide; applySliceState(); });
+
+      const labelState = { enabled: false, partKey: 'torso', customTitle: '' };
+      const btnLabelToggle = document.getElementById('btn-label-toggle');
+      function syncLabelUI() {
+        btnLabelToggle.textContent = labelState.enabled ? 'Label: ON' : 'Label: OFF';
+        btnLabelToggle.classList.toggle('active', labelState.enabled);
+      }
+      btnLabelToggle.addEventListener('click', () => { labelState.enabled = !labelState.enabled; syncLabelUI(); });
+      document.getElementById('select-label-part').addEventListener('change', (e) => {
+        labelState.partKey = e.target.value; labelState.enabled = true; syncLabelUI();
+      });
+      document.getElementById('input-label-text').addEventListener('input', (e) => { labelState.customTitle = e.target.value; });
+
+      // --- STEP 8: SENTENCE-DRIVEN POSES ---
+      const scriptTextarea = document.getElementById('script-textarea');
+      const sentenceListEl = document.getElementById('sentence-list');
+      const poseCounterBadge = document.getElementById('pose-counter-badge');
+      const sentenceCountLabel = document.getElementById('sentence-count-label');
+      const btnPosePlay = document.getElementById('btn-pose-play');
+      const btnSubtitlesToggle = document.getElementById('btn-subtitles-toggle');
+
+      function syncPoseUI() {
+        btnPosePlay.textContent = poseEngine.isPlaying ? 'Pause' : 'Play';
+        btnPosePlay.classList.toggle('active', poseEngine.isPlaying);
+        btnSubtitlesToggle.textContent = poseEngine.subtitlesOn ? 'Subtitles: ON' : 'Subtitles: OFF';
+        btnSubtitlesToggle.classList.toggle('active', poseEngine.subtitlesOn);
+      }
+
+      function renderSentenceChips() {
+        sentenceListEl.innerHTML = '';
+        sentenceCountLabel.textContent = `${poseEngine.sentences.length} sentences`;
+        poseEngine.sentences.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `sentence-chip text-left w-full rounded-md px-2.5 py-1.5 border ${
+            idx === poseEngine.activeIndex ? 'active text-slate-100' : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/80'
+          } cursor-pointer flex flex-col gap-1`;
+          btn.innerHTML = `
+            <div class="flex items-center justify-between font-mono-tech text-[10px]">
+              <span class="${idx === poseEngine.activeIndex ? 'text-teal-300 font-semibold' : 'text-slate-400'}">#${idx + 1}</span>
+              <span class="px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/30">${POSE_LIBRARY[item.poseKey].label}</span>
+            </div>
+            <p class="text-[11px] leading-snug line-clamp-2">${item.text}</p>
+          `;
+          btn.addEventListener('click', () => {
+            poseEngine.userTouched = true;
+            poseEngine.elapsedInSentence = 0;
+            setActiveSentence(idx);
+          });
+          sentenceListEl.appendChild(btn);
+        });
+      }
+
+      function setActiveSentence(idx) {
+        if (!poseEngine.sentences.length) return;
+        poseEngine.activeIndex = ((idx % poseEngine.sentences.length) + poseEngine.sentences.length) % poseEngine.sentences.length;
+        const active = poseEngine.sentences[poseEngine.activeIndex];
+        poseCounterBadge.textContent = `${poseEngine.activeIndex + 1}/${poseEngine.sentences.length} • ${POSE_LIBRARY[active.poseKey].label}`;
+        renderSentenceChips();
+      }
+
+      function rebuildScriptSentences(randomize = false) {
+        const parsed = splitIntoSentences(scriptTextarea.value);
+        poseEngine.sentences = assignPosesToSentences(parsed.length ? parsed : ['Ready in neutral pose.'], randomize);
+        poseEngine.activeIndex = Math.min(poseEngine.activeIndex, poseEngine.sentences.length - 1);
+        poseEngine.elapsedInSentence = 0;
+        setActiveSentence(poseEngine.activeIndex);
+      }
+
+      scriptTextarea.addEventListener('input', () => rebuildScriptSentences(false));
+      btnPosePlay.addEventListener('click', () => { poseEngine.userTouched = true; poseEngine.isPlaying = !poseEngine.isPlaying; syncPoseUI(); });
+      document.getElementById('btn-pose-prev').addEventListener('click', () => { poseEngine.userTouched = true; poseEngine.elapsedInSentence = 0; setActiveSentence(poseEngine.activeIndex - 1); });
+      document.getElementById('btn-pose-next').addEventListener('click', () => { poseEngine.userTouched = true; poseEngine.elapsedInSentence = 0; setActiveSentence(poseEngine.activeIndex + 1); });
+      document.getElementById('btn-pose-randomize').addEventListener('click', () => { rebuildScriptSentences(true); showToast('Randomized sentence poses'); });
+      const btnPoseInterp = document.getElementById('btn-pose-interp');
+      btnPoseInterp.addEventListener('click', () => {
+        poseEngine.snappyMode = !poseEngine.snappyMode;
+        btnPoseInterp.textContent = poseEngine.snappyMode ? 'Mode: Snappy PS1' : 'Mode: Smooth';
+        btnPoseInterp.classList.toggle('active', poseEngine.snappyMode);
+      });
+      btnSubtitlesToggle.addEventListener('click', () => { poseEngine.userTouched = true; poseEngine.subtitlesOn = !poseEngine.subtitlesOn; syncPoseUI(); });
+      document.getElementById('slider-pose-speed').addEventListener('input', (e) => {
+        poseEngine.autoAdvanceSec = parseFloat(e.target.value);
+        document.getElementById('val-pose-speed').textContent = `${poseEngine.autoAdvanceSec.toFixed(1)}s`;
+      });
+
+      // --- STEP 9: CHARACTER FEATURES (FACE, HAIR, HEADWEAR, DRESS) ---
+      const selectHeadwear = document.getElementById('select-headwear');
+      const selectHairStyle = document.getElementById('select-hair-style');
+      const outfitListEl = document.getElementById('outfit-list');
+      const hijabHairNote = document.getElementById('hijab-hair-note');
+      const facialHairWrap = document.getElementById('facial-hair-wrap');
+
+      function applyThemePalette(key, rebuild = true) {
+        const pal = THEME_PALETTES[key];
+        if (!pal) return;
+        state.colors.primary = pal.primary;
+        state.colors.secondary = pal.secondary;
+        state.colors.hair = pal.hair;
+        state.colors.skin = pal.skin;
+        state.colors.footwear = pal.footwear;
+        syncColorInputs();
+        syncMaterialsFromState();
+        if (rebuild) showToast(`Palette: ${pal.name}`);
+      }
+
+      function syncColorInputs() {
+        document.getElementById('color-primary').value = state.colors.primary;
+        document.getElementById('color-secondary').value = state.colors.secondary;
+        document.getElementById('color-hair').value = state.colors.hair;
+        document.getElementById('color-skin').value = state.colors.skin;
+        document.getElementById('color-footwear').value = state.colors.footwear;
+        document.getElementById('color-eyes').value = state.eyeColor;
+      }
+
+      function syncStep9UI() {
+        document.querySelectorAll('.gender-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-gender') === state.gender));
+        document.querySelectorAll('.category-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-category') === state.category));
+        document.querySelectorAll('.facemode-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-facemode') === state.faceMode));
+
+        facialHairWrap.classList.toggle('hidden', state.gender !== 'male');
+
+        // Populate headwear options dynamically
+        const hwOpts = HEADWEAR_CATALOG[state.gender][state.category];
+        selectHeadwear.innerHTML = '';
+        hwOpts.forEach((opt) => {
+          const o = document.createElement('option');
+          o.value = opt.id;
+          o.textContent = opt.label;
+          if (opt.id === state.headwear) o.selected = true;
+          selectHeadwear.appendChild(o);
+        });
+
+        selectHairStyle.value = state.hairStyle;
+        const modestActive = (state.headwear === 'hijab' || state.headwear === 'long_khimar');
+        hijabHairNote.classList.toggle('hidden', !modestActive);
+
+        // Populate outfits dynamically
+        const outfits = OUTFIT_CATALOG[state.gender][state.category];
+        outfitListEl.innerHTML = '';
+        outfits.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `hud-btn text-left rounded-md px-2.5 py-1.5 border ${
+            state.outfit === opt.id ? 'active' : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800/80'
+          } cursor-pointer flex items-center justify-between gap-2`;
+          btn.innerHTML = `<span class="font-semibold">${opt.label}</span><span class="text-[9px] text-slate-400 truncate">${opt.desc}</span>`;
+          btn.addEventListener('click', () => {
+            state.mannequinBaseMode = false;
+            state.outfit = opt.id;
+            if (opt.id === 'jilbab') state.headwear = 'long_khimar';
+            syncStep9UI();
+            rebuildCharacterGeometry();
+            showToast(`Outfit: ${opt.label}`);
+          });
+          outfitListEl.appendChild(btn);
+        });
+
+        syncColorInputs();
+      }
+
+      function updateIdentity(nextGender, nextCategory) {
+        state.mannequinBaseMode = false;
+        state.gender = nextGender;
+        state.category = nextCategory;
+
+        const outfits = OUTFIT_CATALOG[state.gender][state.category];
+        state.outfit = outfits[0].id;
+
+        if (state.category === 'muslim') {
+          state.headwear = state.gender === 'male' ? 'songkok' : 'hijab';
+          state.hairStyle = state.gender === 'male' ? 'short' : 'none';
+        } else {
+          state.headwear = 'none';
+          state.hairStyle = state.gender === 'male' ? 'short' : 'long';
+        }
+        syncStep9UI();
+        syncMaterialsFromState();
+        rebuildCharacterGeometry();
+      }
+
+      document.querySelectorAll('.gender-btn').forEach((btn) => {
+        btn.addEventListener('click', () => updateIdentity(btn.getAttribute('data-gender'), state.category));
+      });
+      document.querySelectorAll('.category-btn').forEach((btn) => {
+        btn.addEventListener('click', () => updateIdentity(state.gender, btn.getAttribute('data-category')));
+      });
+
+      document.querySelectorAll('.facemode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.faceMode = btn.getAttribute('data-facemode');
+          syncStep9UI();
+          syncMaterialsFromState();
+        });
+      });
+
+      document.getElementById('select-eye-style').addEventListener('change', (e) => { state.eyeStyle = e.target.value; state.faceMode = 'generated'; syncStep9UI(); syncMaterialsFromState(); });
+      document.getElementById('select-expression').addEventListener('change', (e) => { state.expression = e.target.value; state.faceMode = 'generated'; syncStep9UI(); syncMaterialsFromState(); });
+      document.getElementById('select-facial-hair').addEventListener('change', (e) => { state.facialHair = e.target.value; state.faceMode = 'generated'; syncStep9UI(); syncMaterialsFromState(); });
+      document.getElementById('color-eyes').addEventListener('input', (e) => { state.eyeColor = e.target.value; state.faceMode = 'generated'; syncMaterialsFromState(); });
+
+      document.getElementById('btn-randomize-face').addEventListener('click', () => {
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+        state.faceMode = 'generated';
+        state.eyeStyle = pick(['classic', 'friendly', 'sharp', 'glasses']);
+        state.expression = pick(['neutral', 'smile', 'surprised', 'focused']);
+        state.facialHair = state.gender === 'male' ? pick(['none', 'stubble', 'beard']) : 'none';
+        state.eyeColor = pick(['#243447', '#3b281c', '#24523b', '#4b3b69']);
+        document.getElementById('select-eye-style').value = state.eyeStyle;
+        document.getElementById('select-expression').value = state.expression;
+        document.getElementById('select-facial-hair').value = state.facialHair;
+        syncStep9UI();
+        syncMaterialsFromState();
+        showToast('Randomized 64px face');
+      });
+
+      selectHairStyle.addEventListener('change', (e) => {
+        state.mannequinBaseMode = false;
+        state.hairStyle = e.target.value;
+        rebuildCharacterGeometry();
+      });
+      selectHeadwear.addEventListener('change', (e) => {
+        state.mannequinBaseMode = false;
+        state.headwear = e.target.value;
+        syncStep9UI();
+        rebuildCharacterGeometry();
+      });
+
+      document.querySelectorAll('[data-palette]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mannequinBaseMode = false;
+          applyThemePalette(btn.getAttribute('data-palette'), true);
+        });
+      });
+
+      ['primary', 'secondary', 'hair', 'skin', 'footwear'].forEach((k) => {
+        document.getElementById(`color-${k}`).addEventListener('input', (e) => {
+          state.colors[k] = e.target.value;
+          syncMaterialsFromState();
+        });
+      });
+
+      // =========================================================================
+      // 12. CAMERA PRESETS
+      // =========================================================================
+      const cameraPresets = {
+        threequarter: { pos: new THREE.Vector3(2.15, 1.08, 3.25), target: new THREE.Vector3(0, 0.86, 0) },
+        front:        { pos: new THREE.Vector3(0.00, 0.92, 4.15), target: new THREE.Vector3(0, 0.86, 0) },
+        side:         { pos: new THREE.Vector3(3.45, 0.92, 0.00), target: new THREE.Vector3(0, 0.86, 0) },
+        back:         { pos: new THREE.Vector3(0.00, 0.92,-4.15), target: new THREE.Vector3(0, 0.86, 0) }
+      };
+      let activeTransition = null;
+
+      controls.addEventListener('start', () => { activeTransition = null; });
+      const viewButtons = document.querySelectorAll('[data-view]');
+      viewButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = cameraPresets[btn.getAttribute('data-view')];
+          if (!preset) return;
+          viewButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeTransition = {
+            startPos: camera.position.clone(), endPos: preset.pos.clone(),
+            startTarget: controls.target.clone(), endTarget: preset.target.clone(),
+            progress: 0
+          };
+        });
+      });
+
+      // =========================================================================
+      // 13. 2D PIXEL OVERLAY: CALLOUT LABEL (STEP 7) & SUBTITLES (STEP 8)
+      // =========================================================================
+      function getCalloutTarget(key) {
+        const map = {
+          torso:    { title: state.mannequinBaseMode ? 'MANNEQUIN TORSO' : state.outfit.replace('_', ' ').toUpperCase(), sub: 'HOLLOW SHELL • FLAT', joint: jTorso, local: new THREE.Vector3(-0.14, 0.05, 0.14) },
+          neck:     { title: 'NECK JOINT',      sub: state.rigEnabled.neck   ? 'JOINT #3 • RIGGED' : 'JOINT #3 • LOCKED', joint: jNeck,      local: new THREE.Vector3(0.0, 0.04, 0.05) },
+          head:     { title: 'HEAD MESH',       sub: '64PX TEXTURE UV',  joint: jHead,      local: new THREE.Vector3(-0.08, 0.16, 0.11) },
+          lElbow:   { title: 'LEFT ELBOW',      sub: state.rigEnabled.lElbow ? 'JOINT #6 • RIGGED' : 'JOINT #6 • LOCKED', joint: jLElbow, local: new THREE.Vector3(0.0, 0.0, 0.04) },
+          rElbow:   { title: 'RIGHT ELBOW',     sub: state.rigEnabled.rElbow ? 'JOINT #9 • RIGGED' : 'JOINT #9 • LOCKED', joint: jRElbow, local: new THREE.Vector3(0.0, 0.0, 0.04) },
+          lHand:    { title: 'LEFT HAND',       sub: state.rigEnabled.lHand  ? 'JOINT #7 • RIGGED' : 'JOINT #7 • LOCKED', joint: jLHand,  local: new THREE.Vector3(0.0, -0.05, 0.03) },
+          rKnee:    { title: 'RIGHT KNEE',      sub: state.rigEnabled.rKnee  ? 'JOINT #13 • RIGGED' : 'JOINT #13 • LOCKED', joint: jRKnee, local: new THREE.Vector3(0.0, 0.0, 0.05) },
+          lFoot:    { title: 'LEFT FOOT',       sub: state.rigEnabled.lFoot  ? 'JOINT #12 • RIGGED' : 'JOINT #12 • LOCKED', joint: jLFoot, local: new THREE.Vector3(0.0, 0.0, 0.07) },
+          headwear: { title: 'HAIR / HEADWEAR', sub: 'LOW-POLY CAP',     joint: jHead,      local: new THREE.Vector3(-0.06, 0.28, 0.10) }
+        };
+        return map[key] || map.torso;
+      }
+
+      const tempProjVec = new THREE.Vector3();
+
+      function drawPixelLine(ctx, x0, y0, x1, y1, color) {
+        let ix0 = Math.round(x0), iy0 = Math.round(y0);
+        const ix1 = Math.round(x1), iy1 = Math.round(y1);
+        const dx = Math.abs(ix1 - ix0), dy = Math.abs(iy1 - iy0);
+        const sx = ix0 < ix1 ? 1 : -1, sy = iy0 < iy1 ? 1 : -1;
+        let err = dx - dy;
+        ctx.fillStyle = color;
+        while (true) {
+          ctx.fillRect(ix0, iy0, 1, 1);
+          if (ix0 === ix1 && iy0 === iy1) break;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; ix0 += sx; }
+          if (e2 < dx)  { err += dx; iy0 += sy; }
+        }
+      }
+
+      function wrapPixelText(ctx, text, maxWidth, maxLines = 3) {
+        const words = text.split(/\s+/);
+        const lines = [];
+        let current = '';
+        for (const word of words) {
+          const cand = current ? `${current} ${word}` : word;
+          if (ctx.measureText(cand).width <= maxWidth) current = cand;
+          else {
+            if (current) lines.push(current);
+            current = word;
+            if (lines.length === maxLines - 1) break;
+          }
+        }
+        if (current && lines.length < maxLines) lines.push(current);
+        return lines;
+      }
+
+      function renderOverlay() {
+        overlayCtx.clearRect(0, 0, renderW, renderH);
+        const scale = renderW / 270;
+
+        if (labelState.enabled) {
+          const part = getCalloutTarget(labelState.partKey);
+          const displayTitle = labelState.customTitle.trim() ? labelState.customTitle.trim().toUpperCase() : part.title;
+
+          tempProjVec.copy(part.local);
+          part.joint.localToWorld(tempProjVec);
+          tempProjVec.project(camera);
+
+          if (tempProjVec.z >= -1 && tempProjVec.z <= 1) {
+            const ax = Math.round((tempProjVec.x * 0.5 + 0.5) * renderW);
+            const ay = Math.round((-tempProjVec.y * 0.5 + 0.5) * renderH);
+
+            if (ax >= 2 && ax <= renderW - 2 && ay >= 2 && ay <= renderH - 2) {
+              const titlePx = Math.max(7, Math.round(9 * scale));
+              const subPx = Math.max(6, Math.round(8 * scale));
+              overlayCtx.font = `700 ${titlePx}px "JetBrains Mono", monospace`;
+              const titleW = Math.ceil(overlayCtx.measureText(displayTitle).width);
+              overlayCtx.font = `500 ${subPx}px "JetBrains Mono", monospace`;
+              const subW = Math.ceil(overlayCtx.measureText(part.sub).width);
+
+              const boxW = Math.max(titleW, subW) + Math.round(14 * scale);
+              const boxH = Math.round(26 * scale);
+              const maxBoxY = poseEngine.subtitlesOn ? renderH - Math.round(86 * scale) : renderH - boxH - Math.round(12 * scale);
+
+              const placeLeft = ax < renderW * 0.52;
+              const margin = Math.round(8 * scale);
+              const boxX = placeLeft ? margin : renderW - boxW - margin;
+              const boxY = Math.max(Math.round(12 * scale), Math.min(maxBoxY, ay - Math.round(52 * scale)));
+
+              const boxAnchorX = placeLeft ? boxX + boxW : boxX;
+              const boxAnchorY = boxY + Math.floor(boxH / 2);
+              const elbowX = placeLeft
+                ? Math.min(ax - Math.round(10 * scale), boxAnchorX + Math.round(14 * scale))
+                : Math.max(ax + Math.round(10 * scale), boxAnchorX - Math.round(14 * scale));
+
+              drawPixelLine(overlayCtx, ax + 1, ay + 1, elbowX + 1, boxAnchorY + 1, '#090d16');
+              drawPixelLine(overlayCtx, elbowX + 1, boxAnchorY + 1, boxAnchorX + 1, boxAnchorY + 1, '#090d16');
+              drawPixelLine(overlayCtx, ax, ay, elbowX, boxAnchorY, '#2dd4bf');
+              drawPixelLine(overlayCtx, elbowX, boxAnchorY, boxAnchorX, boxAnchorY, '#2dd4bf');
+
+              overlayCtx.fillStyle = '#090d16';
+              overlayCtx.fillRect(ax - 2, ay - 2, 5, 5);
+              overlayCtx.fillStyle = '#f8fafc';
+              overlayCtx.fillRect(ax - 1, ay - 1, 3, 3);
+
+              overlayCtx.fillStyle = '#090d16';
+              overlayCtx.fillRect(boxX + 1, boxY + 1, boxW, boxH);
+              overlayCtx.fillStyle = '#0f172a';
+              overlayCtx.fillRect(boxX, boxY, boxW, boxH);
+
+              overlayCtx.fillStyle = '#2dd4bf';
+              overlayCtx.fillRect(boxX, boxY, boxW, 1);
+              overlayCtx.fillRect(boxX, boxY + boxH - 1, boxW, 1);
+              overlayCtx.fillRect(boxX, boxY, 1, boxH);
+              overlayCtx.fillRect(boxX + boxW - 1, boxY, 1, boxH);
+              overlayCtx.fillRect(boxX + 1, boxY + 1, 2, boxH - 2);
+
+              overlayCtx.textBaseline = 'top';
+              overlayCtx.font = `700 ${titlePx}px "JetBrains Mono", monospace`;
+              overlayCtx.fillStyle = '#f8fafc';
+              overlayCtx.fillText(displayTitle, boxX + Math.round(6 * scale), boxY + Math.round(4 * scale));
+
+              overlayCtx.font = `500 ${subPx}px "JetBrains Mono", monospace`;
+              overlayCtx.fillStyle = '#5eead4';
+              overlayCtx.fillText(part.sub, boxX + Math.round(6 * scale), boxY + Math.round(15 * scale));
+            }
+          }
+        }
+
+        if (poseEngine.subtitlesOn && poseEngine.sentences.length) {
+          const active = poseEngine.sentences[poseEngine.activeIndex];
+          const poseLabel = POSE_LIBRARY[active.poseKey].label;
+          const tagText = `[${poseEngine.activeIndex + 1}/${poseEngine.sentences.length} • ${poseLabel}]`;
+
+          const bodyPx = Math.max(7, Math.round(9 * scale));
+          const tagPx = Math.max(6, Math.round(8 * scale));
+          overlayCtx.font = `500 ${bodyPx}px "JetBrains Mono", monospace`;
+          const padX = Math.round(7 * scale);
+          const boxMargin = Math.round(6 * scale);
+          const boxW = renderW - boxMargin * 2;
+          const wrapped = wrapPixelText(overlayCtx, active.text, boxW - padX * 2, 3);
+
+          const lineH = Math.round(11 * scale);
+          const boxH = Math.round(17 * scale) + wrapped.length * lineH + Math.round(5 * scale);
+          const boxX = boxMargin;
+          const boxY = renderH - boxH - boxMargin;
+
+          overlayCtx.fillStyle = 'rgba(9, 13, 22, 0.88)';
+          overlayCtx.fillRect(boxX, boxY, boxW, boxH);
+
+          overlayCtx.fillStyle = '#2dd4bf';
+          overlayCtx.fillRect(boxX, boxY, boxW, 1);
+          overlayCtx.fillRect(boxX, boxY + boxH - 1, boxW, 1);
+          overlayCtx.fillRect(boxX, boxY, 1, boxH);
+          overlayCtx.fillRect(boxX + boxW - 1, boxY, 1, boxH);
+
+          overlayCtx.textBaseline = 'top';
+          overlayCtx.font = `700 ${tagPx}px "JetBrains Mono", monospace`;
+          overlayCtx.fillStyle = '#e879f9';
+          overlayCtx.fillText(tagText, boxX + padX, boxY + Math.round(4 * scale));
+
+          overlayCtx.font = `500 ${bodyPx}px "JetBrains Mono", monospace`;
+          overlayCtx.fillStyle = '#f8fafc';
+          wrapped.forEach((line, i) => {
+            overlayCtx.fillText(line, boxX + padX, boxY + Math.round(16 * scale) + i * lineH);
+          });
+        }
+      }
+
+      // =========================================================================
+      // 14. EXPORTS: COMPOSITED PNG, .GLB, .OBJ
+      // =========================================================================
+      function downloadURL(url, filename) {
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function saveBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        downloadURL(url, filename);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      document.getElementById('btn-export-png').addEventListener('click', () => {
+        try {
+          renderFrame();
+          const ex = document.createElement('canvas');
+          ex.width = renderW; ex.height = renderH;
+          const ctx = ex.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(renderer.domElement, 0, 0);
+          if (labelState.enabled || poseEngine.subtitlesOn) ctx.drawImage(overlayCanvas, 0, 0);
+          downloadURL(ex.toDataURL('image/png'), `character_step${currentStep}_${renderW}x${renderH}.png`);
+          showToast(`Saved ${renderW}×${renderH} PNG`);
+        } catch (err) {
+          console.error(err);
+          showToast('PNG export failed');
+        }
+      });
+
+      document.getElementById('btn-export-glb').addEventListener('click', () => {
+        try {
+          new GLTFExporter().parse(
+            character,
+            (result) => {
+              if (result instanceof ArrayBuffer) {
+                saveBlob(new Blob([result], { type: 'model/gltf-binary' }), `character_${state.gender}_${state.outfit}.glb`);
+                showToast('Exported .GLB model');
+              }
+            },
+            (err) => { console.error(err); showToast('GLB export failed'); },
+            { binary: true }
+          );
+        } catch (err) {
+          console.error(err);
+          showToast('GLB export error');
+        }
+      });
+
+      document.getElementById('btn-export-obj').addEventListener('click', () => {
+        try {
+          const objData = new OBJExporter().parse(character);
+          saveBlob(new Blob([objData], { type: 'text/plain;charset=utf-8' }), `character_${state.gender}_${state.outfit}.obj`);
+          showToast('Exported .OBJ model');
+        } catch (err) {
+          console.error(err);
+          showToast('OBJ export error');
+        }
+      });
+
+      // =========================================================================
+      // 15. INITIALIZATION & MAIN ANIMATION LOOP
+      // =========================================================================
+      buildStepperBar();
+      syncShapeSlidersUI();
+      syncStep9UI();
+      syncMaterialsFromState();
+      rebuildCharacterGeometry();
+      rebuildScriptSentences(false);
+      applySliceState();
+      syncLabelUI();
+      syncPoseUI();
+      goToStep(1);
+
+      function syncAnimatedWireframe() {
+        if (!wireframeGroup.visible) return;
+        for (const entry of wireframeEntries) {
+          entry.wfLine.matrix.copy(entry.mesh.matrixWorld);
+        }
+      }
+
+      function renderFrame() {
+        character.updateMatrixWorld(true);
+        syncAnimatedWireframe();
+        syncXRaySkeleton();
+
+        renderer.setRenderTarget(renderTarget);
+        renderer.render(scene, camera);
+
+        renderer.setRenderTarget(null);
+        renderer.render(postScene, postCamera);
+
+        renderOverlay();
+      }
+
+      const clock = new THREE.Clock();
+      const statFps = document.getElementById('stat-fps');
+      let fpsFrames = 0;
+      let fpsAccum = 0;
+      let coordAccum = 0;
+      let animStarted = false;
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.1);
+
+        fpsFrames++;
+        fpsAccum += dt;
+        if (fpsAccum >= 0.4) {
+          statFps.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
+          fpsFrames = 0;
+          fpsAccum = 0;
+        }
+
+        // Update selected 14-point joint live World (X, Y, Z) coordinates in Step 2 panel
+        coordAccum += dt;
+        if (currentStep === 2 && coordAccum >= 0.12) {
+          coordAccum = 0;
+          const selObj = SKELETON_14.find((j) => j.id === state.selectedJointId) || SKELETON_14[0];
+          selObj.node.getWorldPosition(tmpJointPosA);
+          selJointCoordsEl.textContent = `(${tmpJointPosA.x.toFixed(2)}, ${tmpJointPosA.y.toFixed(2)}, ${tmpJointPosA.z.toFixed(2)})`;
+        }
+
+        updatePoseAnimation(dt);
+
+        if (activeTransition) {
+          activeTransition.progress = Math.min(1, activeTransition.progress + dt * 2.5);
+          const ease = 1 - Math.pow(1 - activeTransition.progress, 3);
+          camera.position.lerpVectors(activeTransition.startPos, activeTransition.endPos, ease);
+          controls.target.lerpVectors(activeTransition.startTarget, activeTransition.endTarget, ease);
+          if (activeTransition.progress >= 1) activeTransition = null;
+        }
+
+        controls.update();
+        renderFrame();
+      }
+
+      function startStudio() {
+        if (animStarted) return;
+        animStarted = true;
+        animate();
+      }
+
+      window.addEventListener('load', startStudio);
+      if (document.readyState === 'complete') startStudio();
+    } catch (err) {
+      console.error('[Pipeline Studio Init Error]', err);
+      const banner = document.getElementById('error-banner');
+      const bannerText = document.getElementById('error-banner-text');
+      if (banner && bannerText) {
+        bannerText.textContent = err.message || String(err);
+        banner.classList.remove('hidden');
+      }
+    }
+  </script>
+</body>
+</html>
