@@ -350,23 +350,39 @@
         </section>
 
         <!-- ===================================================================
-             STEP 2: 14-POINT RIGGED SKELETON & SELECTIVE RIG ADJUSTMENT
+             STEP 2: 9–20 POINT RIGGED SKELETON & SELECTIVE RIG ADJUSTMENT
              =================================================================== -->
         <section id="step-panel-2" class="step-panel hidden space-y-2.5 font-mono-tech text-[11px]">
           <div class="studio-card p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
-                <span class="text-[10px] uppercase tracking-wider text-slate-400">14-Pt Selective Rig</span>
+                <span class="text-[10px] uppercase tracking-wider text-slate-400">Selective Rig</span>
                 <span id="step2-rig-badge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-[10px] font-semibold">14 / 14 RIGGED</span>
               </div>
               <button id="btn-xray-toggle" type="button" class="hud-btn rounded-md px-2 py-0.5 text-[10px] border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">X-Ray: OFF</button>
             </div>
 
+            <!-- Rig Count Selector (9 to 20 Points) -->
+            <div class="bg-[#080b11] border border-slate-800 rounded p-2 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="text-slate-300 uppercase tracking-wider">Skeleton Size (9–20)</span>
+                <span id="val-rig-count" class="text-teal-300 font-semibold">14-Pt Rig</span>
+              </div>
+              <input id="slider-rig-count" type="range" min="9" max="20" step="1" value="14" class="hud-range w-full" />
+              <div class="grid grid-cols-5 gap-1 text-[10px]">
+                <button data-rig-count="9"  type="button" class="rig-count-btn hud-btn rounded py-0.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">9</button>
+                <button data-rig-count="11" type="button" class="rig-count-btn hud-btn rounded py-0.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">11</button>
+                <button data-rig-count="14" type="button" class="rig-count-btn hud-btn active rounded py-0.5 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">14</button>
+                <button data-rig-count="17" type="button" class="rig-count-btn hud-btn rounded py-0.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">17</button>
+                <button data-rig-count="20" type="button" class="rig-count-btn hud-btn rounded py-0.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">20</button>
+              </div>
+            </div>
+
             <!-- Quick Rig Presets -->
             <div class="space-y-1">
-              <span class="text-[9px] uppercase tracking-wider text-slate-400 block">Rig Presets</span>
+              <span class="text-[9px] uppercase tracking-wider text-slate-400 block">Active Joint Presets</span>
               <div class="grid grid-cols-3 gap-1 text-[10px]">
-                <button data-rig-preset="full14" type="button" class="rig-preset-btn hud-btn active rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">Full 14-Pt</button>
+                <button data-rig-preset="fullActive" type="button" class="rig-preset-btn hud-btn active rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-100 cursor-pointer">All Active</button>
                 <button data-rig-preset="upper" type="button" class="rig-preset-btn hud-btn rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Upper Body</button>
                 <button data-rig-preset="noElbows" type="button" class="rig-preset-btn hud-btn rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">No Elbows</button>
                 <button data-rig-preset="armsHead" type="button" class="rig-preset-btn hud-btn rounded py-1 px-1.5 border border-slate-700 bg-slate-800/80 text-slate-200 cursor-pointer">Arms + Head</button>
@@ -921,7 +937,7 @@
       // =========================================================================
       const STEPS = [
         { num: 1, pill: 'Body',        tag: 'Foundation',   title: '1. Body Proportion',                    desc: 'Choose a clean mannequin archetype and tune silhouette & neck proportions.' },
-        { num: 2, pill: '14-Pt Rig',   tag: 'Rigging',      title: '2. 14-Point Skeleton & Rig Adjustment', desc: 'Toggle rigged vs locked joints and directly adjust Neck & per-joint rotations.' },
+        { num: 2, pill: '9–20 Rig',    tag: 'Rigging',      title: '2. 9–20 Point Skeleton & Rig Adjust',   desc: 'Choose 9 to 20 rigged joints, toggle locks, and directly adjust Neck & per-joint rotations.' },
         { num: 3, pill: 'Low Poly',    tag: 'Process #1',   title: '3. Low Poly (Adjustable Tris & Flat)',  desc: 'Adjust polygon count via LOD presets or segment sliders, toggle flat shading & wireframes.' },
         { num: 4, pill: '64px Tex',    tag: 'Process #2',   title: '4. 64-Pixel Textures, Painted by Code', desc: 'Generate procedural 64×64 Canvas2D pixel textures with nearest-neighbor filtering.' },
         { num: 5, pill: '270×480',     tag: 'Process #3',   title: '5. Render at 270×480, No Smoothing',    desc: 'Render to an unsmoothed low-resolution framebuffer with crisp nearest-neighbor scaling.' },
@@ -946,19 +962,31 @@
       };
 
       const RIG_GROUPS = {
-        core:     ['pelvis', 'torso', 'neck', 'head'],
-        leftArm:  ['lShoulder', 'lElbow', 'lHand'],
-        rightArm: ['rShoulder', 'rElbow', 'rHand'],
-        leftLeg:  ['lKnee', 'lFoot'],
-        rightLeg: ['rKnee', 'rFoot']
+        core:     ['pelvis', 'spine', 'torso', 'neck', 'head', 'headTop'],
+        leftArm:  ['lClavicle', 'lShoulder', 'lElbow', 'lHand'],
+        rightArm: ['rClavicle', 'rShoulder', 'rElbow', 'rHand'],
+        leftLeg:  ['lHip', 'lKnee', 'lFoot'],
+        rightLeg: ['rHip', 'rKnee', 'rFoot']
       };
 
+      // Priority order from 9-point minimal rig up to 20-point master rig
+      const RIG_PRIORITY_ORDER = [
+        'pelvis', 'torso', 'head', 'lShoulder', 'lHand', 'rShoulder', 'rHand', 'lFoot', 'rFoot', // 1..9
+        'lKnee', 'rKnee',         // 10..11 (Classic 11-Pt)
+        'neck',                   // 12
+        'lElbow', 'rElbow',       // 13..14 (14-Pt)
+        'spine',                  // 15 (Mid Spine / Waist)
+        'lHip', 'rHip',           // 16..17 (Hip / Thigh Swing)
+        'lClavicle', 'rClavicle', // 18..19 (Shoulder Shrug)
+        'headTop'                 // 20 (Crown / Headwear Pivot)
+      ];
+
       const RIG_PRESETS = {
-        full14:   ['pelvis', 'torso', 'neck', 'head', 'lShoulder', 'lElbow', 'lHand', 'rShoulder', 'rElbow', 'rHand', 'lKnee', 'lFoot', 'rKnee', 'rFoot'],
-        upper:    ['pelvis', 'torso', 'neck', 'head', 'lShoulder', 'lElbow', 'lHand', 'rShoulder', 'rElbow', 'rHand'],
-        noElbows: ['pelvis', 'torso', 'neck', 'head', 'lShoulder', 'lHand', 'rShoulder', 'rHand', 'lKnee', 'lFoot', 'rKnee', 'rFoot'],
-        armsHead: ['neck', 'head', 'lShoulder', 'lElbow', 'lHand', 'rShoulder', 'rElbow', 'rHand'],
-        none:     []
+        fullActive: RIG_PRIORITY_ORDER,
+        upper:      ['pelvis', 'spine', 'torso', 'neck', 'head', 'headTop', 'lClavicle', 'lShoulder', 'lElbow', 'lHand', 'rClavicle', 'rShoulder', 'rElbow', 'rHand'],
+        noElbows:   ['pelvis', 'spine', 'torso', 'neck', 'head', 'headTop', 'lClavicle', 'lShoulder', 'lHand', 'rClavicle', 'rShoulder', 'rHand', 'lHip', 'lKnee', 'lFoot', 'rHip', 'rKnee', 'rFoot'],
+        armsHead:   ['neck', 'head', 'headTop', 'lClavicle', 'lShoulder', 'lElbow', 'lHand', 'rClavicle', 'rShoulder', 'rElbow', 'rHand'],
+        none:       []
       };
 
       const OUTFITS = {
@@ -1025,15 +1053,17 @@
       };
 
       const JOINT_KEYS = [
-        'pelvis', 'torso', 'neck', 'head',
-        'lShoulder', 'lElbow', 'lHand',
-        'rShoulder', 'rElbow', 'rHand',
-        'lKnee', 'lFoot', 'rKnee', 'rFoot'
+        'pelvis', 'spine', 'torso', 'neck', 'head', 'headTop',
+        'lClavicle', 'lShoulder', 'lElbow', 'lHand',
+        'rClavicle', 'rShoulder', 'rElbow', 'rHand',
+        'lHip', 'lKnee', 'lFoot',
+        'rHip', 'rKnee', 'rFoot'
       ];
 
-      function makeDefaultRigEnabled() {
+      function makeDefaultRigEnabled(count = 14) {
+        const activeSet = new Set(RIG_PRIORITY_ORDER.slice(0, count));
         const map = {};
-        JOINT_KEYS.forEach((k) => { map[k] = true; });
+        JOINT_KEYS.forEach((k) => { map[k] = activeSet.has(k); });
         return map;
       }
 
@@ -1052,8 +1082,9 @@
         isUnlit: false,
         wireframe: false,
         xray: false,
+        rigCount: 14,
         selectedJoint: 'pelvis',
-        rigEnabled: makeDefaultRigEnabled(),
+        rigEnabled: makeDefaultRigEnabled(14),
         jointOffsets: makeDefaultJointOffsets(),
         rigTest: { spine: 0, neck: 0, head: 0, arms: 0, elbows: 0, knees: 0 },
         texturesEnabled: true,
@@ -1100,81 +1131,231 @@
       };
 
       // =========================================================================
-      // 2. DOM REFERENCES & TOAST HELPER
+      // 2. TOAST HELPER & STEP 1 PROPORTION SLIDERS
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 1800);
+      }
+
+      const SHAPE_KEYS = [
+        'headScale', 'neckLength', 'neckThickness', 'shoulderWidth',
+        'torsoWidth', 'torsoHeight', 'armLength', 'legLength', 'limbThickness'
+      ];
+
+      function syncShapeSlidersUI() {
+        SHAPE_KEYS.forEach((k) => {
+          const slider = document.getElementById(`slider-${k}`);
+          const valEl = document.getElementById(`val-${k}`);
+          if (slider) slider.value = state.shape[k].toFixed(2);
+          if (valEl) valEl.textContent = `${state.shape[k].toFixed(2)}×`;
+        });
+        document.querySelectorAll('.archetype-btn').forEach((btn) => {
+          const a = ARCHETYPES[btn.getAttribute('data-archetype')];
+          const match = a && SHAPE_KEYS.every((k) => Math.abs(a[k] - state.shape[k]) < 0.005);
+          btn.classList.toggle('active', match);
+        });
+      }
+
+      SHAPE_KEYS.forEach((k) => {
+        const slider = document.getElementById(`slider-${k}`);
+        if (slider) {
+          slider.addEventListener('input', (e) => {
+            state.shape[k] = parseFloat(e.target.value);
+            syncShapeSlidersUI();
+            rebuildCharacterGeometry();
+          });
+        }
+      });
+
+      document.querySelectorAll('.archetype-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = ARCHETYPES[btn.getAttribute('data-archetype')];
+          if (!preset) return;
+          Object.assign(state.shape, preset);
+          syncShapeSlidersUI();
+          rebuildCharacterGeometry();
+          showToast(`Archetype: ${btn.textContent}`);
+        });
+      });
+
+      document.getElementById('btn-reset-proportions').addEventListener('click', () => {
+        Object.assign(state.shape, ARCHETYPES.balanced);
+        syncShapeSlidersUI();
+        rebuildCharacterGeometry();
+        showToast('Proportions reset');
+      });
+
+      // =========================================================================
+      // 3. THREE.JS SCENE, LOW-RES RENDERER, ORBIT CONTROLS & BACKDROP
       // =========================================================================
       const viewportStack = document.getElementById('viewport-stack');
       const overlayCanvas = document.getElementById('overlay');
-      const overlayCtx    = overlayCanvas.getContext('2d');
-      const toastEl       = document.getElementById('toast');
-
-      let toastTimer = null;
-      function showToast(msg) {
-        if (!toastEl) return;
-        toastEl.textContent = msg;
-        toastEl.style.opacity = '1';
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2100);
-      }
-
-      // =========================================================================
-      // 3. THREE.JS SCENE, CAMERA, RENDERER & POST-PROCESS DITHER PIPELINE
-      // =========================================================================
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(state.bgColor);
-
-      const camera = new THREE.PerspectiveCamera(34, state.renderWidth / state.renderHeight, 0.05, 50);
-      camera.position.set(1.55, 1.35, 3.05);
+      const overlayCtx = overlayCanvas.getContext('2d');
 
       const renderer = new THREE.WebGLRenderer({
         antialias: false,
+        alpha: false,
         preserveDrawingBuffer: true,
         powerPreference: 'high-performance'
       });
       renderer.setPixelRatio(1);
       renderer.setSize(state.renderWidth, state.renderHeight, false);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.localClippingEnabled = true;
       renderer.domElement.id = 'viewport-canvas';
       viewportStack.insertBefore(renderer.domElement, overlayCanvas);
 
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(state.bgColor);
+
+      const camera = new THREE.PerspectiveCamera(34, state.renderWidth / state.renderHeight, 0.1, 45);
+      camera.position.set(1.55, 1.35, 3.05);
+
       const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.96, 0);
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.target.set(0, 0.96, 0);
-      controls.minDistance = 1.2;
+      controls.minDistance = 1.15;
       controls.maxDistance = 8.0;
       controls.update();
 
-      // Lighting rig
-      const ambientLight = new THREE.HemisphereLight(0xf6fbff, 0x3b4858, 0.92);
-      scene.add(ambientLight);
+      const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.05);
+      hemiLight.position.set(0, 6, 0);
+      scene.add(hemiLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfff8ee, 1.45);
-      keyLight.position.set(2.4, 3.8, 2.8);
+      const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      keyLight.position.set(2.8, 4.2, 3.2);
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x9bd6ff, 0.65);
-      rimLight.position.set(-2.5, 2.2, -2.6);
+      const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+      rimLight.position.set(-2.5, 2.0, -2.5);
       scene.add(rimLight);
 
-      // Subtle Backyard ground prop (only shown when Backyard backdrop preset is active)
+      // Optional Backyard Backdrop Props (visible when Backyard backdrop is selected)
       const backyardGroup = new THREE.Group();
       backyardGroup.visible = false;
-      const grassGeo = new THREE.PlaneGeometry(14, 14, 10, 10);
-      grassGeo.rotateX(-Math.PI / 2);
-      const grassMat = new THREE.MeshLambertMaterial({ color: 0x5ca43c, flatShading: true });
-      const grassMesh = new THREE.Mesh(grassGeo, grassMat);
-      grassMesh.position.y = -0.005;
-      backyardGroup.add(grassMesh);
-      const fenceMat = new THREE.MeshLambertMaterial({ color: 0x9c6b43, flatShading: true });
-      for (let i = -4; i <= 4; i++) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.35, 0.08), fenceMat);
-        post.position.set(i * 0.42, 0.67, -2.4);
-        backyardGroup.add(post);
-      }
       scene.add(backyardGroup);
 
-      // Offscreen RenderTarget + Fullscreen 4x4 Bayer Dither Post-Pass
+      const grassMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(7.5, 24),
+        new THREE.MeshLambertMaterial({ color: 0x4d9e38, flatShading: true })
+      );
+      grassMesh.rotation.x = -Math.PI / 2;
+      grassMesh.position.y = -0.01;
+      backyardGroup.add(grassMesh);
+
+      const treeTrunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.2, 1.1, 6),
+        new THREE.MeshLambertMaterial({ color: 0x6b4423, flatShading: true })
+      );
+      treeTrunk.position.set(-1.6, 0.54, -2.2);
+      backyardGroup.add(treeTrunk);
+
+      const treeCrown = new THREE.Mesh(
+        new THREE.ConeGeometry(0.85, 1.7, 7),
+        new THREE.MeshLambertMaterial({ color: 0x2f7d2b, flatShading: true })
+      );
+      treeCrown.position.set(-1.6, 1.75, -2.2);
+      backyardGroup.add(treeCrown);
+
+      // Cutaway Slice Plane & Optional Slice Boundary Guide
+      const slicePlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.05);
+
+      const sliceGuideGroup = new THREE.Group();
+      sliceGuideGroup.visible = false;
+      scene.add(sliceGuideGroup);
+
+      const sliceRingMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const sliceRingMesh = new THREE.Mesh(new THREE.CircleGeometry(0.95, 24), sliceRingMat);
+      sliceGuideGroup.add(sliceRingMesh);
+
+      const sliceBorderLine = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(
+          Array.from({ length: 24 }, (_, i) => {
+            const a = (i / 24) * Math.PI * 2;
+            return new THREE.Vector3(Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0);
+          })
+        ),
+        new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.65 })
+      );
+      sliceGuideGroup.add(sliceBorderLine);
+
+      // =========================================================================
+      // 4. PS1 VERTEX GRID SNAPPING, SLICE BACKFACE HATCH & 4x4 BAYER DITHERING
+      // =========================================================================
+      const snapUniforms = {
+        uSnapEnabled: { value: 1.0 },
+        uSnapGrid: { value: new THREE.Vector2(135.0, 240.0) }
+      };
+
+      const sliceUniforms = {
+        uSliceEnabled: { value: 0.0 }
+      };
+
+      function injectRetroShaders(mat, cacheKeyPrefix) {
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uSnapEnabled = snapUniforms.uSnapEnabled;
+          shader.uniforms.uSnapGrid = snapUniforms.uSnapGrid;
+          shader.uniforms.uSliceEnabled = sliceUniforms.uSliceEnabled;
+
+          shader.vertexShader = shader.vertexShader
+            .replace(
+              '#include <common>',
+              `#include <common>
+              uniform float uSnapEnabled;
+              uniform vec2 uSnapGrid;`
+            )
+            .replace(
+              '#include <project_vertex>',
+              `#include <project_vertex>
+              if (uSnapEnabled > 0.5) {
+                vec4 snappedClip = gl_Position;
+                if (abs(snappedClip.w) > 0.0001) {
+                  vec2 ndc = snappedClip.xy / snappedClip.w;
+                  vec2 gridCoord = floor((ndc * 0.5 + 0.5) * uSnapGrid + 0.5);
+                  vec2 snappedNdc = (gridCoord / uSnapGrid) * 2.0 - 1.0;
+                  snappedClip.xy = snappedNdc * snappedClip.w;
+                  gl_Position = snappedClip;
+                }
+              }`
+            );
+
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              '#include <common>',
+              `#include <common>
+              uniform float uSliceEnabled;`
+            )
+            .replace(
+              '#include <dithering_fragment>',
+              `if (uSliceEnabled > 0.5 && !gl_FrontFacing) {
+                float hatch = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 4.0);
+                vec3 darkCut = vec3(0.28, 0.07, 0.11);
+                vec3 hatchTint = vec3(0.46, 0.12, 0.18);
+                gl_FragColor.rgb = mix(darkCut, hatchTint, step(2.5, hatch));
+              }
+              #include <dithering_fragment>`
+            );
+        };
+        mat.customProgramCacheKey = () => `${cacheKeyPrefix}_v1`;
+      }
+
+      // Low-resolution offscreen render target + 4x4 Bayer ordered dithering pass
       let renderTarget = new THREE.WebGLRenderTarget(state.renderWidth, state.renderHeight, {
         minFilter: THREE.NearestFilter,
         magFilter: THREE.NearestFilter,
@@ -1185,420 +1366,381 @@
       renderTarget.texture.generateMipmaps = false;
 
       const ditherUniforms = {
-        tDiffuse: { value: renderTarget.texture },
+        uTex: { value: renderTarget.texture },
         uResolution: { value: new THREE.Vector2(state.renderWidth, state.renderHeight) },
-        uLevels: { value: 16.0 },
-        uEnabled: { value: 1.0 }
+        uEnabled: { value: 1.0 },
+        uLevels: { value: 16.0 }
       };
 
       const postScene = new THREE.Scene();
       const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-      const postMaterial = new THREE.ShaderMaterial({
-        uniforms: ditherUniforms,
-        depthTest: false,
-        depthWrite: false,
-        vertexShader: `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = vec4(position.xy, 0.0, 1.0);
-          }
-        `,
-        fragmentShader: `
-          uniform sampler2D tDiffuse;
-          uniform vec2 uResolution;
-          uniform float uLevels;
-          uniform float uEnabled;
-          varying vec2 vUv;
-
-          // WebGL1/WebGL2-safe 4x4 Bayer threshold matrix
-          float bayer4x4(vec2 p) {
-            vec2 q = mod(floor(p), 4.0);
-            float x = q.x;
-            float y = q.y;
-            float idx = 0.0;
-            if (y < 0.5) {
-              idx = (x < 0.5) ? 0.0 : (x < 1.5) ? 8.0 : (x < 2.5) ? 2.0 : 10.0;
-            } else if (y < 1.5) {
-              idx = (x < 0.5) ? 12.0 : (x < 1.5) ? 4.0 : (x < 2.5) ? 14.0 : 6.0;
-            } else if (y < 2.5) {
-              idx = (x < 0.5) ? 3.0 : (x < 1.5) ? 11.0 : (x < 2.5) ? 1.0 : 9.0;
-            } else {
-              idx = (x < 0.5) ? 15.0 : (x < 1.5) ? 7.0 : (x < 2.5) ? 13.0 : 5.0;
+      const postQuad = new THREE.Mesh(
+        new THREE.PlaneGeometry(2, 2),
+        new THREE.ShaderMaterial({
+          uniforms: ditherUniforms,
+          depthTest: false,
+          depthWrite: false,
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = vec4(position.xy, 0.0, 1.0);
             }
-            return (idx + 0.5) / 16.0 - 0.5;
-          }
+          `,
+          fragmentShader: `
+            uniform sampler2D uTex;
+            uniform vec2 uResolution;
+            uniform float uEnabled;
+            uniform float uLevels;
+            varying vec2 vUv;
 
-          vec3 linearToSrgb(vec3 c) {
-            return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2));
-          }
-
-          void main() {
-            vec4 texel = texture2D(tDiffuse, vUv);
-            vec3 col = linearToSrgb(texel.rgb);
-            if (uEnabled > 0.5) {
-              float d = bayer4x4(vUv * uResolution) / uLevels;
-              col = floor(clamp(col + d, 0.0, 1.0) * uLevels + 0.5) / uLevels;
+            float bayer4x4(vec2 p) {
+              int x = int(mod(floor(p.x), 4.0));
+              int y = int(mod(floor(p.y), 4.0));
+              int idx = y * 4 + x;
+              float val = 0.0;
+              if (idx == 0) val = 0.0;
+              else if (idx == 1) val = 8.0;
+              else if (idx == 2) val = 2.0;
+              else if (idx == 3) val = 10.0;
+              else if (idx == 4) val = 12.0;
+              else if (idx == 5) val = 4.0;
+              else if (idx == 6) val = 14.0;
+              else if (idx == 7) val = 6.0;
+              else if (idx == 8) val = 3.0;
+              else if (idx == 9) val = 11.0;
+              else if (idx == 10) val = 1.0;
+              else if (idx == 11) val = 9.0;
+              else if (idx == 12) val = 15.0;
+              else if (idx == 13) val = 7.0;
+              else if (idx == 14) val = 13.0;
+              else val = 5.0;
+              return (val + 0.5) / 16.0 - 0.5;
             }
-            gl_FragColor = vec4(col, texel.a);
-          }
-        `
-      });
-      postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial));
+
+            vec3 linearToSrgb(vec3 c) {
+              vec3 lo = c * 12.92;
+              vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+              return mix(lo, hi, step(vec3(0.0031308), c));
+            }
+
+            void main() {
+              vec4 texel = texture2D(uTex, vUv);
+              vec3 col = linearToSrgb(texel.rgb);
+              if (uEnabled > 0.5) {
+                float threshold = bayer4x4(gl_FragCoord.xy);
+                float steps = max(2.0, uLevels - 1.0);
+                col = clamp(col + threshold / steps, 0.0, 1.0);
+                col = floor(col * steps + 0.5) / steps;
+              }
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        })
+      );
+      postScene.add(postQuad);
 
       // =========================================================================
-      // 4. SHARED PS1 VERTEX SNAPPING & CUTAWAY CLIPPING SHADER HOOKS
+      // 5. PROCEDURAL 64x64 PIXEL TEXTURES (NEAREST FILTER, NO MIPMAPS)
       // =========================================================================
-      const snapUniforms = {
-        uSnapGrid: { value: new THREE.Vector2(135.0, 240.0) },
-        uSnapEnabled: { value: 1.0 }
-      };
+      function makePixelCanvasTexture(size = 64) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
 
-      const sliceUniforms = {
-        uSliceActive: { value: 0.0 }
-      };
-
-      const slicePlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.05);
-
-      function injectRetroShaders(material, cacheKey) {
-        material.customProgramCacheKey = () => cacheKey;
-        material.onBeforeCompile = (shader) => {
-          shader.uniforms.uSnapGrid = snapUniforms.uSnapGrid;
-          shader.uniforms.uSnapEnabled = snapUniforms.uSnapEnabled;
-          shader.uniforms.uSliceActive = sliceUniforms.uSliceActive;
-
-          shader.vertexShader = shader.vertexShader
-            .replace(
-              '#include <common>',
-              `#include <common>
-               uniform vec2 uSnapGrid;
-               uniform float uSnapEnabled;`
-            )
-            .replace(
-              '#include <project_vertex>',
-              `#include <project_vertex>
-               if (uSnapEnabled > 0.5 && gl_Position.w > 0.0001) {
-                 vec2 ndc = gl_Position.xy / gl_Position.w;
-                 vec2 halfGrid = uSnapGrid * 0.5;
-                 ndc = floor(ndc * halfGrid + 0.5) / halfGrid;
-                 gl_Position.xy = ndc * gl_Position.w;
-               }`
-            );
-
-          shader.fragmentShader = shader.fragmentShader
-            .replace(
-              '#include <common>',
-              `#include <common>
-               uniform float uSliceActive;`
-            )
-            .replace(
-              '#include <dithering_fragment>',
-              `if (uSliceActive > 0.5 && !gl_FrontFacing) {
-                 float hatch = mod(floor(gl_FragCoord.x + gl_FragCoord.y), 4.0);
-                 vec3 interior = (hatch < 1.0) ? vec3(0.45, 0.12, 0.16) : vec3(0.14, 0.06, 0.08);
-                 gl_FragColor = vec4(interior, 1.0);
-               }
-               #include <dithering_fragment>`
-            );
-        };
-      }
-
-      // Slice guide visual indicator (kept outside characterRoot for clean exports)
-      const sliceGuideGroup = new THREE.Group();
-      const sliceGuideGeo = new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.75, 2.25));
-      const sliceGuideMat = new THREE.LineBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.72 });
-      const sliceGuideMesh = new THREE.LineSegments(sliceGuideGeo, sliceGuideMat);
-      sliceGuideGroup.add(sliceGuideMesh);
-      sliceGuideGroup.visible = false;
-      scene.add(sliceGuideGroup);
-
-      // =========================================================================
-      // 5. 64×64 CODE-PAINTED PROCEDURAL PIXEL TEXTURES (CANVAS 2D)
-      // =========================================================================
-      function makePixelCanvas() {
-        const c = document.createElement('canvas');
-        c.width = 64;
-        c.height = 64;
-        return c;
-      }
-
-      function makePixelTexture(canvas) {
         const tex = new THREE.CanvasTexture(canvas);
-        tex.colorSpace = THREE.SRGBColorSpace;
         tex.magFilter = THREE.NearestFilter;
         tex.minFilter = THREE.NearestFilter;
         tex.generateMipmaps = false;
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        return tex;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return { canvas, ctx, tex };
       }
 
-      const outfitCanvas = makePixelCanvas();
-      const faceCanvas   = makePixelCanvas();
-      const trimCanvas   = makePixelCanvas();
+      const texOutfit = makePixelCanvasTexture(64);
+      const texFace   = makePixelCanvasTexture(64);
+      const texTrim   = makePixelCanvasTexture(64);
 
-      const texOutfit = makePixelTexture(outfitCanvas);
-      const texFace   = makePixelTexture(faceCanvas);
-      const texTrim   = makePixelTexture(trimCanvas);
-      texFace.wrapS = THREE.ClampToEdgeWrapping;
-      texFace.wrapT = THREE.ClampToEdgeWrapping;
-
-      function seededRand(seed) {
-        let s = seed >>> 0;
-        return () => {
-          s = (s * 1664525 + 1013904223) >>> 0;
-          return s / 4294967296;
-        };
+      function seededHash(x, y, seed) {
+        let n = Math.imul(x + 374761393, 668265263) ^ Math.imul(y + 1274126177, 2147483647) ^ Math.imul(seed, 1597334677);
+        n = (n ^ (n >>> 13)) >>> 0;
+        n = Math.imul(n, 1274126177) >>> 0;
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
       }
 
-      function hexToRgb(hex) {
-        const v = parseInt(hex.replace('#', ''), 16);
-        return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
-      }
-
-      function clampByte(n) { return Math.max(0, Math.min(255, Math.round(n))); }
-
-      function copyToPreview(srcCanvas, previewId) {
-        const el = document.getElementById(previewId);
-        if (!el) return;
-        const ctx = el.getContext('2d');
+      function paintOutfitTexture() {
+        const { canvas, ctx, tex } = texOutfit;
+        const size = canvas.width;
         ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, 64, 64);
-        ctx.drawImage(srcCanvas, 0, 0);
-      }
+        ctx.fillStyle = state.colors.primary;
+        ctx.fillRect(0, 0, size, size);
 
-      function paintFabricCanvas(canvas, baseHex, accentHex, pattern, seed) {
-        const ctx = canvas.getContext('2d');
-        const base = hexToRgb(baseHex);
-        const acc  = hexToRgb(accentHex);
-        const rand = seededRand(seed);
-        const img  = ctx.createImageData(64, 64);
-        const d    = img.data;
+        const pat = state.fabricPattern;
+        const seed = state.texSeed;
 
-        for (let y = 0; y < 64; y++) {
-          for (let x = 0; x < 64; x++) {
-            const idx = (y * 64 + x) * 4;
-            let r = base.r, g = base.g, b = base.b;
-
-            if (pattern === 'woven') {
-              const n = (rand() - 0.5) * 18 + (((x + y) & 1) ? 7 : -7);
-              r += n; g += n; b += n;
-            } else if (pattern === 'songket') {
-              const dx = Math.abs((x % 16) - 8);
-              const dy = Math.abs((y % 16) - 8);
-              const diamond = (dx + dy === 6) || (dx + dy === 5);
-              if (diamond || y % 16 === 0) {
-                r = base.r * 0.35 + acc.r * 0.65;
-                g = base.g * 0.35 + acc.g * 0.65;
-                b = base.b * 0.35 + acc.b * 0.65;
-              } else {
-                const n = (rand() - 0.5) * 12;
-                r += n; g += n; b += n;
-              }
-            } else if (pattern === 'plaid') {
-              const sx = (x % 16) < 4;
-              const sy = (y % 16) < 4;
-              if (sx && sy) {
-                r = acc.r; g = acc.g; b = acc.b;
-              } else if (sx || sy) {
-                r = (base.r + acc.r) * 0.5;
-                g = (base.g + acc.g) * 0.5;
-                b = (base.b + acc.b) * 0.5;
-              }
-            } else if (pattern === 'stripes') {
-              if ((x % 8) < 2) {
-                r = base.r * 0.65 + acc.r * 0.35;
-                g = base.g * 0.65 + acc.g * 0.35;
-                b = base.b * 0.65 + acc.b * 0.35;
-              }
-            } else if (pattern === 'techgrid') {
-              if (x % 8 === 0 || y % 8 === 0) {
-                r = base.r * 0.5 + acc.r * 0.5;
-                g = base.g * 0.5 + acc.g * 0.5;
-                b = base.b * 0.5 + acc.b * 0.5;
+        if (pat === 'woven') {
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const h = seededHash(x, y, seed);
+              if (h > 0.68) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+                ctx.fillRect(x, y, 1, 1);
+              } else if (h < 0.26) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+                ctx.fillRect(x, y, 1, 1);
               }
             }
-
-            d[idx]     = clampByte(r);
-            d[idx + 1] = clampByte(g);
-            d[idx + 2] = clampByte(b);
-            d[idx + 3] = 255;
+          }
+        } else if (pat === 'songket') {
+          ctx.fillStyle = state.colors.secondary;
+          for (let y = 4; y < size; y += 8) {
+            for (let x = 4; x < size; x += 8) {
+              ctx.fillRect(x, y - 2, 1, 1);
+              ctx.fillRect(x - 1, y - 1, 3, 1);
+              ctx.fillRect(x - 2, y, 5, 1);
+              ctx.fillRect(x - 1, y + 1, 3, 1);
+              ctx.fillRect(x, y + 2, 1, 1);
+            }
+          }
+        } else if (pat === 'plaid') {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+          for (let i = 0; i < size; i += 8) {
+            ctx.fillRect(i, 0, 2, size);
+            ctx.fillRect(0, i, size, 2);
+          }
+        } else if (pat === 'stripes') {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+          for (let x = 0; x < size; x += 4) {
+            ctx.fillRect(x, 0, 1, size);
+          }
+        } else if (pat === 'techgrid') {
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.24)';
+          for (let i = 0; i < size; i += 8) {
+            ctx.fillRect(i, 0, 1, size);
+            ctx.fillRect(0, i, size, 1);
           }
         }
-        ctx.putImageData(img, 0, 0);
+
+        tex.needsUpdate = true;
+        const prev = document.getElementById('preview-tex-outfit');
+        if (prev) {
+          const pctx = prev.getContext('2d');
+          pctx.imageSmoothingEnabled = false;
+          pctx.clearRect(0, 0, 64, 64);
+          pctx.drawImage(canvas, 0, 0);
+        }
+      }
+
+      function paintTrimTexture() {
+        const { canvas, ctx, tex } = texTrim;
+        const size = canvas.width;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = state.colors.secondary;
+        ctx.fillRect(0, 0, size, size);
+
+        for (let y = 0; y < size; y += 2) {
+          for (let x = 0; x < size; x += 2) {
+            const h = seededHash(x, y, state.texSeed + 77);
+            if (h > 0.55) {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+              ctx.fillRect(x, y, 2, 1);
+            } else if (h < 0.3) {
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+              ctx.fillRect(x, y, 2, 1);
+            }
+          }
+        }
+
+        tex.needsUpdate = true;
+        const prev = document.getElementById('preview-tex-trim');
+        if (prev) {
+          const pctx = prev.getContext('2d');
+          pctx.imageSmoothingEnabled = false;
+          pctx.clearRect(0, 0, 64, 64);
+          pctx.drawImage(canvas, 0, 0);
+        }
       }
 
       function paintFaceTexture() {
-        const ctx = faceCanvas.getContext('2d');
-        const skin = state.colors.skin;
-        const eye  = state.colors.eyes;
-        const hair = state.colors.hair;
-        const skinRgb = hexToRgb(skin);
+        const { canvas, ctx, tex } = texFace;
+        const size = canvas.width;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = state.colors.skin;
+        ctx.fillRect(0, 0, size, size);
 
-        ctx.fillStyle = skin;
-        ctx.fillRect(0, 0, 64, 64);
+        // Subtle cheek & chin shading
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+        ctx.fillRect(18, 46, 28, 4);
 
-        // Subtle pixel grain on skin when 64px textures are active
-        if (state.texturesEnabled) {
-          const rand = seededRand(state.texSeed + 77);
-          for (let y = 0; y < 64; y += 2) {
-            for (let x = 0; x < 64; x += 2) {
-              const delta = Math.round((rand() - 0.5) * 10);
-              ctx.fillStyle = `rgb(${clampByte(skinRgb.r + delta)},${clampByte(skinRgb.g + delta)},${clampByte(skinRgb.b + delta)})`;
-              ctx.fillRect(x, y, 2, 2);
-            }
-          }
-        }
-
-        // Front of head maps around u = 0.5 (x = 32), v = 0.45..0.65 (y = 22..40)
         if (state.faceMode === 'generated') {
-          const cx = 32;
-          const eyeY = 27;
-          const eyeGap = 6;
+          const eyeY = state.expression === 'surprised' ? 28 : 30;
+          const leftEyeX = 23;
+          const rightEyeX = 37;
 
-          // Blush / subtle shading
-          ctx.fillStyle = `rgba(210, 110, 100, ${state.gender === 'female' ? 0.24 : 0.12})`;
-          ctx.fillRect(cx - eyeGap - 3, eyeY + 4, 4, 2);
-          ctx.fillRect(cx + eyeGap - 1, eyeY + 4, 4, 2);
-
-          // Brows
-          ctx.fillStyle = hair;
-          const browOffset = state.expression === 'surprised' ? -4 : (state.expression === 'focused' ? -2 : -3);
-          ctx.fillRect(cx - eyeGap - 2, eyeY + browOffset, 5, 1);
-          ctx.fillRect(cx + eyeGap - 2, eyeY + browOffset, 5, 1);
+          // Eyebrows
+          ctx.fillStyle = state.colors.hair;
+          if (state.expression === 'focused') {
+            ctx.fillRect(leftEyeX - 2, eyeY - 6, 6, 2);
+            ctx.fillRect(rightEyeX - 2, eyeY - 6, 6, 2);
+          } else if (state.expression === 'surprised') {
+            ctx.fillRect(leftEyeX - 2, eyeY - 8, 6, 2);
+            ctx.fillRect(rightEyeX - 2, eyeY - 8, 6, 2);
+          } else {
+            ctx.fillRect(leftEyeX - 2, eyeY - 5, 6, 2);
+            ctx.fillRect(rightEyeX - 2, eyeY - 5, 6, 2);
+          }
 
           // Eyes
-          if (state.eyeStyle === 'classic' || state.eyeStyle === 'glasses') {
+          if (state.eyeStyle === 'friendly') {
+            ctx.fillStyle = state.colors.eyes;
+            ctx.fillRect(leftEyeX - 1, eyeY - 2, 5, 5);
+            ctx.fillRect(rightEyeX - 1, eyeY - 2, 5, 5);
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(cx - eyeGap - 2, eyeY, 4, 3);
-            ctx.fillRect(cx + eyeGap - 2, eyeY, 4, 3);
-            ctx.fillStyle = eye;
-            ctx.fillRect(cx - eyeGap - 1, eyeY, 3, 3);
-            ctx.fillRect(cx + eyeGap - 2, eyeY, 3, 3);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(cx - eyeGap, eyeY, 1, 1);
-            ctx.fillRect(cx + eyeGap - 1, eyeY, 1, 1);
-          } else if (state.eyeStyle === 'friendly') {
-            ctx.fillStyle = eye;
-            ctx.fillRect(cx - eyeGap - 2, eyeY + 1, 4, 2);
-            ctx.fillRect(cx + eyeGap - 2, eyeY + 1, 4, 2);
-            ctx.fillRect(cx - eyeGap - 1, eyeY, 2, 1);
-            ctx.fillRect(cx + eyeGap - 1, eyeY, 2, 1);
+            ctx.fillRect(leftEyeX, eyeY - 1, 2, 2);
+            ctx.fillRect(rightEyeX, eyeY - 1, 2, 2);
           } else if (state.eyeStyle === 'sharp') {
-            ctx.fillStyle = '#18181b';
-            ctx.fillRect(cx - eyeGap - 2, eyeY, 4, 1);
-            ctx.fillRect(cx + eyeGap - 2, eyeY, 4, 1);
-            ctx.fillStyle = eye;
-            ctx.fillRect(cx - eyeGap - 1, eyeY + 1, 3, 2);
-            ctx.fillRect(cx + eyeGap - 2, eyeY + 1, 3, 2);
+            ctx.fillStyle = state.colors.eyes;
+            ctx.fillRect(leftEyeX - 2, eyeY - 1, 6, 3);
+            ctx.fillRect(rightEyeX - 2, eyeY - 1, 6, 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(leftEyeX, eyeY - 1, 2, 1);
+            ctx.fillRect(rightEyeX, eyeY - 1, 2, 1);
+          } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(leftEyeX - 2, eyeY - 2, 6, 5);
+            ctx.fillRect(rightEyeX - 2, eyeY - 2, 6, 5);
+            ctx.fillStyle = state.colors.eyes;
+            ctx.fillRect(leftEyeX, eyeY - 1, 3, 4);
+            ctx.fillRect(rightEyeX, eyeY - 1, 3, 4);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(leftEyeX, eyeY - 1, 1, 1);
+            ctx.fillRect(rightEyeX, eyeY - 1, 1, 1);
           }
 
+          // Optional Pixel Glasses
           if (state.eyeStyle === 'glasses') {
             ctx.strokeStyle = '#1e293b';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(cx - eyeGap - 3.5, eyeY - 1.5, 7, 6);
-            ctx.strokeRect(cx + eyeGap - 3.5, eyeY - 1.5, 7, 6);
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(cx - 2, eyeY + 1, 4, 1);
+            ctx.lineWidth = 2;
+            ctx.strokeRect(leftEyeX - 3, eyeY - 3, 8, 7);
+            ctx.strokeRect(rightEyeX - 3, eyeY - 3, 8, 7);
+            ctx.fillRect(leftEyeX + 5, eyeY, 3, 2);
           }
 
-          // Nose dot
-          ctx.fillStyle = `rgb(${clampByte(skinRgb.r - 26)},${clampByte(skinRgb.g - 24)},${clampByte(skinRgb.b - 22)})`;
-          ctx.fillRect(cx - 1, eyeY + 5, 2, 2);
+          // Subtle Nose
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+          ctx.fillRect(31, 34, 2, 4);
 
-          // Mouth
-          const mouthY = eyeY + 10;
-          ctx.fillStyle = state.gender === 'female' ? '#c26d6a' : '#8f594c';
-          if (state.expression === 'neutral' || state.expression === 'focused') {
-            ctx.fillRect(cx - 3, mouthY, 6, 1);
-          } else if (state.expression === 'smile') {
-            ctx.fillRect(cx - 3, mouthY, 6, 1);
-            ctx.fillRect(cx - 4, mouthY - 1, 1, 1);
-            ctx.fillRect(cx + 3, mouthY - 1, 1, 1);
+          // Mouth / Expression
+          ctx.fillStyle = '#883a3a';
+          if (state.expression === 'smile') {
+            ctx.fillRect(28, 41, 8, 2);
+            ctx.fillRect(27, 40, 1, 1);
+            ctx.fillRect(36, 40, 1, 1);
           } else if (state.expression === 'surprised') {
-            ctx.fillRect(cx - 2, mouthY - 1, 4, 3);
+            ctx.fillRect(30, 40, 4, 4);
+          } else if (state.expression === 'focused') {
+            ctx.fillRect(29, 41, 6, 1);
+          } else {
+            ctx.fillRect(29, 41, 6, 2);
           }
 
-          // Male facial hair
+          // Optional Male Facial Hair
           if (state.gender === 'male' && state.facialHair !== 'none') {
-            ctx.fillStyle = state.facialHair === 'stubble' ? 'rgba(35,35,40,0.35)' : hair;
-            ctx.fillRect(cx - 7, mouthY + 2, 14, 5);
-            ctx.fillRect(cx - 5, mouthY + 7, 10, 3);
-            if (state.facialHair === 'beard') {
-              ctx.fillRect(cx - 4, mouthY - 2, 8, 1);
+            ctx.fillStyle = state.colors.hair;
+            if (state.facialHair === 'stubble') {
+              for (let y = 43; y < 50; y += 2) {
+                for (let x = 22; x < 42; x += 2) {
+                  if (seededHash(x, y, state.texSeed + 19) > 0.45) {
+                    ctx.fillRect(x, y, 1, 1);
+                  }
+                }
+              }
+            } else if (state.facialHair === 'beard') {
+              ctx.fillRect(21, 43, 22, 6);
+              ctx.fillRect(24, 49, 16, 2);
             }
           }
         }
 
-        texFace.needsUpdate = true;
-        copyToPreview(faceCanvas, 'preview-tex-face');
-      }
-
-      function repaintAllTextures() {
-        paintFabricCanvas(outfitCanvas, state.colors.primary, state.colors.secondary, state.fabricPattern, state.texSeed);
-        texOutfit.needsUpdate = true;
-        copyToPreview(outfitCanvas, 'preview-tex-outfit');
-
-        paintFabricCanvas(trimCanvas, state.colors.secondary, state.colors.primary, state.fabricPattern === 'solid' ? 'solid' : 'songket', state.texSeed + 31);
-        texTrim.needsUpdate = true;
-        copyToPreview(trimCanvas, 'preview-tex-trim');
-
-        paintFaceTexture();
+        tex.needsUpdate = true;
+        const prev = document.getElementById('preview-tex-face');
+        if (prev) {
+          const pctx = prev.getContext('2d');
+          pctx.imageSmoothingEnabled = false;
+          pctx.clearRect(0, 0, 64, 64);
+          pctx.drawImage(canvas, 0, 0);
+        }
       }
 
       // =========================================================================
-      // 6. SHARED CHARACTER MATERIALS (LIT + UNLIT PAIR FOR INSTANT TOGGLING)
+      // 6. MATERIAL BANK & UNIFIED MATERIAL SYNC
       // =========================================================================
-      function createMaterialPair(key, baseColorHex, mapTex = null) {
+      function createPair(hex, mapTex = null) {
         const lit = new THREE.MeshLambertMaterial({
-          color: mapTex ? 0xffffff : new THREE.Color(baseColorHex),
+          color: new THREE.Color(hex),
           map: mapTex,
           flatShading: state.flatShading,
           side: THREE.DoubleSide,
-          clippingPlanes: []
+          clippingPlanes: state.sliceEnabled ? [slicePlane] : [],
+          clipShadows: true
         });
         const unlit = new THREE.MeshBasicMaterial({
-          color: mapTex ? 0xffffff : new THREE.Color(baseColorHex),
+          color: new THREE.Color(hex),
           map: mapTex,
           side: THREE.DoubleSide,
-          clippingPlanes: []
+          clippingPlanes: state.sliceEnabled ? [slicePlane] : []
         });
-        injectRetroShaders(lit, `retro-lit-${key}`);
-        injectRetroShaders(unlit, `retro-unlit-${key}`);
-        return { lit, unlit, mapTex, colorKey: key };
+        injectRetroShaders(lit, 'retro-lit');
+        injectRetroShaders(unlit, 'retro-unlit');
+        return { lit, unlit };
       }
 
       const MATS = {
-        skin:      createMaterialPair('skin',      state.colors.skin,      null),
-        face:      createMaterialPair('face',      state.colors.skin,      texFace),
-        primary:   createMaterialPair('primary',   state.colors.primary,   texOutfit),
-        secondary: createMaterialPair('secondary', state.colors.secondary, texTrim),
-        hair:      createMaterialPair('hair',      state.colors.hair,      null),
-        footwear:  createMaterialPair('footwear',  state.colors.footwear,  null)
+        primary:   createPair(state.colors.primary, texOutfit.tex),
+        secondary: createPair(state.colors.secondary, texTrim.tex),
+        face:      createPair(state.colors.skin, texFace.tex),
+        skin:      createPair(state.colors.skin, null),
+        hair:      createPair(state.colors.hair, null),
+        footwear:  createPair(state.colors.footwear, null)
       };
 
-      const activeMaterialFor = (pair) => (state.isUnlit ? pair.unlit : pair.lit);
+      function activeMaterialFor(pair) {
+        return state.isUnlit ? pair.unlit : pair.lit;
+      }
 
       function syncMaterialsFromState() {
-        repaintAllTextures();
+        paintOutfitTexture();
+        paintTrimTexture();
+        paintFaceTexture();
 
-        const useTex = state.texturesEnabled;
+        sliceUniforms.uSliceEnabled.value = state.sliceEnabled ? 1.0 : 0.0;
         const planes = state.sliceEnabled ? [slicePlane] : [];
-        sliceUniforms.uSliceActive.value = state.sliceEnabled ? 1.0 : 0.0;
 
-        Object.entries(MATS).forEach(([key, pair]) => {
-          const hex = key === 'face' ? state.colors.skin : state.colors[key];
-          const attachMap = (key === 'face')
-            ? (state.faceMode === 'generated' || useTex ? pair.mapTex : null)
-            : (useTex ? pair.mapTex : null);
+        const mapConfig = {
+          primary:   { color: state.colors.primary,   tex: state.texturesEnabled ? texOutfit.tex : null },
+          secondary: { color: state.colors.secondary, tex: state.texturesEnabled ? texTrim.tex : null },
+          face:      { color: '#ffffff',              tex: state.texturesEnabled ? texFace.tex : null },
+          skin:      { color: state.colors.skin,      tex: null },
+          hair:      { color: state.colors.hair,      tex: null },
+          footwear:  { color: state.colors.footwear,  tex: null }
+        };
 
-          [pair.lit, pair.unlit].forEach((m) => {
-            m.map = attachMap;
-            m.color.set(attachMap ? '#ffffff' : hex);
-            m.clippingPlanes = planes;
-            if ('flatShading' in m) m.flatShading = state.flatShading;
-            m.needsUpdate = true;
-          });
+        Object.entries(mapConfig).forEach(([key, cfg]) => {
+          const pair = MATS[key];
+          if (!pair) return;
+          pair.lit.color.set(cfg.color);
+          pair.lit.map = cfg.tex;
+          pair.lit.flatShading = state.flatShading;
+          pair.lit.clippingPlanes = planes;
+          pair.lit.needsUpdate = true;
+
+          pair.unlit.color.set(cfg.color);
+          pair.unlit.map = cfg.tex;
+          pair.unlit.clippingPlanes = planes;
+          pair.unlit.needsUpdate = true;
         });
 
         characterRoot.traverse((obj) => {
@@ -1609,38 +1751,46 @@
       }
 
       // =========================================================================
-      // 7. 14-POINT HIERARCHICAL SKELETON & X-RAY OVERLAY
+      // 7. 20-POINT MASTER HIERARCHICAL SKELETON (CONFIGURABLE 9–20 POINTS)
       // =========================================================================
       const characterRoot = new THREE.Group();
       characterRoot.name = 'CharacterRoot';
       scene.add(characterRoot);
 
-      // 14 articulated joints + 2 structural hip pivots
+      // 20 articulated master joints
       const jPelvis    = new THREE.Group(); jPelvis.name    = '01_Pelvis';
-      const jTorso     = new THREE.Group(); jTorso.name     = '02_Torso';
-      const jNeck      = new THREE.Group(); jNeck.name      = '03_Neck';
-      const jHead      = new THREE.Group(); jHead.name      = '04_Head';
-      const jLShoulder = new THREE.Group(); jLShoulder.name = '05_L_Shoulder';
-      const jLElbow    = new THREE.Group(); jLElbow.name    = '06_L_Elbow';
-      const jLHand     = new THREE.Group(); jLHand.name     = '07_L_Hand';
-      const jRShoulder = new THREE.Group(); jRShoulder.name = '08_R_Shoulder';
-      const jRElbow    = new THREE.Group(); jRElbow.name    = '09_R_Elbow';
-      const jRHand     = new THREE.Group(); jRHand.name     = '10_R_Hand';
-      const jLHip      = new THREE.Group(); jLHip.name      = 'LHipPivot';
-      const jLKnee     = new THREE.Group(); jLKnee.name     = '11_L_Knee';
-      const jLFoot     = new THREE.Group(); jLFoot.name     = '12_L_Foot';
-      const jRHip      = new THREE.Group(); jRHip.name      = 'RHipPivot';
-      const jRKnee     = new THREE.Group(); jRKnee.name     = '13_R_Knee';
-      const jRFoot     = new THREE.Group(); jRFoot.name     = '14_R_Foot';
+      const jSpine     = new THREE.Group(); jSpine.name     = '02_Spine';
+      const jTorso     = new THREE.Group(); jTorso.name     = '03_Torso';
+      const jNeck      = new THREE.Group(); jNeck.name      = '04_Neck';
+      const jHead      = new THREE.Group(); jHead.name      = '05_Head';
+      const jHeadTop   = new THREE.Group(); jHeadTop.name   = '06_HeadCrown';
+      const jLClavicle = new THREE.Group(); jLClavicle.name = '07_L_Clavicle';
+      const jLShoulder = new THREE.Group(); jLShoulder.name = '08_L_Shoulder';
+      const jLElbow    = new THREE.Group(); jLElbow.name    = '09_L_Elbow';
+      const jLHand     = new THREE.Group(); jLHand.name     = '10_L_Hand';
+      const jRClavicle = new THREE.Group(); jRClavicle.name = '11_R_Clavicle';
+      const jRShoulder = new THREE.Group(); jRShoulder.name = '12_R_Shoulder';
+      const jRElbow    = new THREE.Group(); jRElbow.name    = '13_R_Elbow';
+      const jRHand     = new THREE.Group(); jRHand.name     = '14_R_Hand';
+      const jLHip      = new THREE.Group(); jLHip.name      = '15_L_Hip';
+      const jLKnee     = new THREE.Group(); jLKnee.name     = '16_L_Knee';
+      const jLFoot     = new THREE.Group(); jLFoot.name     = '17_L_Foot';
+      const jRHip      = new THREE.Group(); jRHip.name      = '18_R_Hip';
+      const jRKnee     = new THREE.Group(); jRKnee.name     = '19_R_Knee';
+      const jRFoot     = new THREE.Group(); jRFoot.name     = '20_R_Foot';
 
       characterRoot.add(jPelvis);
-      jPelvis.add(jTorso);
+      jPelvis.add(jSpine);
+      jSpine.add(jTorso);
       jTorso.add(jNeck);
       jNeck.add(jHead);
-      jTorso.add(jLShoulder);
+      jHead.add(jHeadTop);
+      jTorso.add(jLClavicle);
+      jLClavicle.add(jLShoulder);
       jLShoulder.add(jLElbow);
       jLElbow.add(jLHand);
-      jTorso.add(jRShoulder);
+      jTorso.add(jRClavicle);
+      jRClavicle.add(jRShoulder);
       jRShoulder.add(jRElbow);
       jRElbow.add(jRHand);
       jPelvis.add(jLHip);
@@ -1650,36 +1800,59 @@
       jRHip.add(jRKnee);
       jRKnee.add(jRFoot);
 
-      const SKELETON_14 = [
-        { key: 'pelvis',    label: '1. Pelvis (Root)',  node: jPelvis,    parent: null },
-        { key: 'torso',     label: '2. Torso / Chest',  node: jTorso,     parent: 'pelvis' },
-        { key: 'neck',      label: '3. Neck',           node: jNeck,      parent: 'torso' },
-        { key: 'head',      label: '4. Head',           node: jHead,      parent: 'neck' },
-        { key: 'lShoulder', label: '5. L Shoulder',     node: jLShoulder, parent: 'torso' },
-        { key: 'lElbow',    label: '6. L Elbow',        node: jLElbow,    parent: 'lShoulder' },
-        { key: 'lHand',     label: '7. L Hand',         node: jLHand,     parent: 'lElbow' },
-        { key: 'rShoulder', label: '8. R Shoulder',     node: jRShoulder, parent: 'torso' },
-        { key: 'rElbow',    label: '9. R Elbow',        node: jRElbow,    parent: 'rShoulder' },
-        { key: 'rHand',     label: '10. R Hand',        node: jRHand,     parent: 'rElbow' },
-        { key: 'lKnee',     label: '11. L Knee',        node: jLKnee,     parent: 'pelvis' },
-        { key: 'lFoot',     label: '12. L Foot',        node: jLFoot,     parent: 'lKnee' },
-        { key: 'rKnee',     label: '13. R Knee',        node: jRKnee,     parent: 'pelvis' },
-        { key: 'rFoot',     label: '14. R Foot',        node: jRFoot,     parent: 'rKnee' }
+      const SKELETON_20 = [
+        { key: 'pelvis',    label: 'Pelvis (Root)',    node: jPelvis,    parent: null },
+        { key: 'spine',     label: 'Mid Spine / Waist',node: jSpine,     parent: 'pelvis' },
+        { key: 'torso',     label: 'Torso / Chest',    node: jTorso,     parent: 'spine' },
+        { key: 'neck',      label: 'Neck',             node: jNeck,      parent: 'torso' },
+        { key: 'head',      label: 'Head',             node: jHead,      parent: 'neck' },
+        { key: 'headTop',   label: 'Head Crown / Hat', node: jHeadTop,   parent: 'head' },
+        { key: 'lClavicle', label: 'L Clavicle',       node: jLClavicle, parent: 'torso' },
+        { key: 'lShoulder', label: 'L Shoulder',       node: jLShoulder, parent: 'lClavicle' },
+        { key: 'lElbow',    label: 'L Elbow',          node: jLElbow,    parent: 'lShoulder' },
+        { key: 'lHand',     label: 'L Hand',           node: jLHand,     parent: 'lElbow' },
+        { key: 'rClavicle', label: 'R Clavicle',       node: jRClavicle, parent: 'torso' },
+        { key: 'rShoulder', label: 'R Shoulder',       node: jRShoulder, parent: 'rClavicle' },
+        { key: 'rElbow',    label: 'R Elbow',          node: jRElbow,    parent: 'rShoulder' },
+        { key: 'rHand',     label: 'R Hand',           node: jRHand,     parent: 'rElbow' },
+        { key: 'lHip',      label: 'L Hip',            node: jLHip,      parent: 'pelvis' },
+        { key: 'lKnee',     label: 'L Knee',           node: jLKnee,     parent: 'lHip' },
+        { key: 'lFoot',     label: 'L Foot',           node: jLFoot,     parent: 'lKnee' },
+        { key: 'rHip',      label: 'R Hip',            node: jRHip,      parent: 'pelvis' },
+        { key: 'rKnee',     label: 'R Knee',           node: jRKnee,     parent: 'rHip' },
+        { key: 'rFoot',     label: 'R Foot',           node: jRFoot,     parent: 'rKnee' }
       ];
 
       const JOINT_BY_KEY = {};
-      SKELETON_14.forEach((j) => { JOINT_BY_KEY[j.key] = j; });
+      SKELETON_20.forEach((j) => { JOINT_BY_KEY[j.key] = j; });
+
+      function getActiveJointKeys() {
+        return RIG_PRIORITY_ORDER.slice(0, state.rigCount);
+      }
+
+      function getActiveSkeleton() {
+        const activeSet = new Set(getActiveJointKeys());
+        return SKELETON_20.filter((j) => activeSet.has(j.key));
+      }
+
+      function findActiveAncestorKey(jointKey, activeSet) {
+        let cur = JOINT_BY_KEY[jointKey]?.parent || null;
+        while (cur && !activeSet.has(cur)) {
+          cur = JOINT_BY_KEY[cur]?.parent || null;
+        }
+        return cur;
+      }
 
       // X-Ray Skeleton Overlay (kept outside characterRoot for clean exports)
       const xrayGroup = new THREE.Group();
       xrayGroup.visible = false;
       scene.add(xrayGroup);
 
-      const jointSphereGeo = new THREE.SphereGeometry(0.032, 8, 6);
+      const jointSphereGeo = new THREE.SphereGeometry(0.030, 8, 6);
       const xrayJointMeshes = {};
-      const xrayBoneLines   = [];
+      const xrayBoneLines   = {};
 
-      SKELETON_14.forEach((j) => {
+      SKELETON_20.forEach((j) => {
         const m = new THREE.Mesh(
           jointSphereGeo,
           new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.95 })
@@ -1694,7 +1867,7 @@
           const line = new THREE.Line(lineGeo, lineMat);
           line.renderOrder = 19;
           xrayGroup.add(line);
-          xrayBoneLines.push({ childKey: j.key, parentKey: j.parent, line });
+          xrayBoneLines[j.key] = line;
         }
       });
 
@@ -1706,25 +1879,36 @@
         if (!state.xray) return;
         characterRoot.updateMatrixWorld(true);
 
-        SKELETON_14.forEach((j) => {
-          j.node.getWorldPosition(tmpV1);
-          const sphere = xrayJointMeshes[j.key];
-          sphere.position.copy(tmpV1);
-          const isSel = state.selectedJoint === j.key;
-          const isRig = state.rigEnabled[j.key];
-          sphere.scale.setScalar(isSel ? 1.45 : 1.0);
-          sphere.material.color.setHex(isSel ? 0xf59e0b : (isRig ? 0x22d3ee : 0x64748b));
-        });
+        const activeSet = new Set(getActiveJointKeys());
 
-        xrayBoneLines.forEach((b) => {
-          JOINT_BY_KEY[b.parentKey].node.getWorldPosition(tmpV1);
-          JOINT_BY_KEY[b.childKey].node.getWorldPosition(tmpV2);
-          const pos = b.line.geometry.attributes.position;
-          pos.setXYZ(0, tmpV1.x, tmpV1.y, tmpV1.z);
-          pos.setXYZ(1, tmpV2.x, tmpV2.y, tmpV2.z);
-          pos.needsUpdate = true;
-          const active = state.rigEnabled[b.childKey];
-          b.line.material.color.setHex(active ? 0x22d3ee : 0x475569);
+        SKELETON_20.forEach((j) => {
+          const isInRig = activeSet.has(j.key);
+          const sphere = xrayJointMeshes[j.key];
+          sphere.visible = isInRig;
+          if (isInRig) {
+            j.node.getWorldPosition(tmpV1);
+            sphere.position.copy(tmpV1);
+            const isSel = state.selectedJoint === j.key;
+            const isRig = state.rigEnabled[j.key];
+            sphere.scale.setScalar(isSel ? 1.45 : 1.0);
+            sphere.material.color.setHex(isSel ? 0xf59e0b : (isRig ? 0x22d3ee : 0x64748b));
+          }
+
+          const line = xrayBoneLines[j.key];
+          if (line) {
+            const ancKey = isInRig ? findActiveAncestorKey(j.key, activeSet) : null;
+            line.visible = Boolean(isInRig && ancKey);
+            if (line.visible) {
+              JOINT_BY_KEY[ancKey].node.getWorldPosition(tmpV1);
+              j.node.getWorldPosition(tmpV2);
+              const pos = line.geometry.attributes.position;
+              pos.setXYZ(0, tmpV1.x, tmpV1.y, tmpV1.z);
+              pos.setXYZ(1, tmpV2.x, tmpV2.y, tmpV2.z);
+              pos.needsUpdate = true;
+              const active = state.rigEnabled[j.key];
+              line.material.color.setHex(active ? 0x22d3ee : 0x475569);
+            }
+          }
         });
       }
 
@@ -1843,7 +2027,7 @@
       let meshStats = { totalTris: 0, totalVerts: 0, byGroup: {} };
 
       function clearJointMeshes() {
-        const allNodes = [jPelvis, jTorso, jNeck, jHead, jLShoulder, jLElbow, jLHand, jRShoulder, jRElbow, jRHand, jLHip, jLKnee, jLFoot, jRHip, jRKnee, jRFoot];
+        const allNodes = [jPelvis, jSpine, jTorso, jNeck, jHead, jHeadTop, jLClavicle, jLShoulder, jLElbow, jLHand, jRClavicle, jRShoulder, jRElbow, jRHand, jLHip, jLKnee, jLFoot, jRHip, jRKnee, jRFoot];
         allNodes.forEach((node) => {
           for (let i = node.children.length - 1; i >= 0; i--) {
             const child = node.children[i];
@@ -1878,37 +2062,43 @@
         const lt = s.limbThickness;
         const hf = isFemale ? 1.08 : 0.98;
 
-        const segBody  = Math.max(4, Math.round(state.meshDetail.bodySegs));
-        const segLimb  = Math.max(3, Math.round(state.meshDetail.limbSegs));
-        const segSmall = Math.max(3, Math.round(segLimb * 0.67));
-        const smallOff = segSmall === 4 ? Math.PI / 4 : 0;
+        const segBody  = Math.max(4, Math.min(18, state.meshDetail.bodySegs));
+        const segLimb  = Math.max(3, Math.min(14, state.meshDetail.limbSegs));
+        const segSmall = Math.max(3, Math.min(12, Math.round(segLimb * 0.85)));
+        const smallOff = segSmall % 2 === 0 ? Math.PI / segSmall : 0;
 
-        // Compute 14-Point Skeleton Joint Positions dynamically from proportions
+        // Compute 20-Point Master Skeleton Joint Positions dynamically from proportions
         const pelvisY   = 0.78 * ll;
         const kneeY     = 0.42 * ll;
         const footY     = 0.08;
         const torsoH    = 0.56 * th;
+        const spineOffY = torsoH * 0.25;
         const chestY    = pelvisY + torsoH * 0.52;
         const neckBaseY = pelvisY + torsoH * 0.94;
         const headY     = neckBaseY + 0.08 * nl;
 
         const shoulderX = 0.21 * sw;
+        const clavX     = shoulderX * 0.42;
         const shoulderY = pelvisY + torsoH * 0.85;
         const upperArmL = 0.28 * al;
         const forearmL  = 0.27 * al;
         const hipX      = 0.092 * tw;
 
         jPelvis.position.set(0, pelvisY, 0);
-        jTorso.position.set(0, chestY - pelvisY, 0);
+        jSpine.position.set(0, spineOffY, 0);
+        jTorso.position.set(0, chestY - pelvisY - spineOffY, 0);
         jNeck.position.set(0, neckBaseY - chestY, 0);
         jHead.position.set(0, headY - neckBaseY, 0);
         jHead.scale.setScalar(hs);
+        jHeadTop.position.set(0, 0.28, 0);
 
-        jLShoulder.position.set(-shoulderX, shoulderY - chestY, 0);
+        jLClavicle.position.set(-clavX, shoulderY - chestY, 0);
+        jLShoulder.position.set(-(shoulderX - clavX), 0, 0);
         jLElbow.position.set(0, -upperArmL, 0);
         jLHand.position.set(0, -forearmL, 0);
 
-        jRShoulder.position.set(shoulderX, shoulderY - chestY, 0);
+        jRClavicle.position.set(clavX, shoulderY - chestY, 0);
+        jRShoulder.position.set(shoulderX - clavX, 0, 0);
         jRElbow.position.set(0, -upperArmL, 0);
         jRHand.position.set(0, -forearmL, 0);
 
@@ -1988,22 +2178,22 @@
         if (state.headwear === 'songkok') {
           const sBot = makeRing(headY + 0.235, 0.128, 0.155, segBody, -0.004);
           const sTop = makeRing(headY + 0.365, 0.108, 0.140, segBody, -0.006);
-          addPart(createLoftGeometry([sBot, sTop], { closeTop: true, closeBottom: true }), 'hair', 'Songkok', 'Hair / Headwear', jHead, [0, headY, 0]);
+          addPart(createLoftGeometry([sBot, sTop], { closeTop: true, closeBottom: true }), 'hair', 'Songkok', 'Hair / Headwear', jHeadTop, [0, headY + 0.28, 0]);
         } else if (state.headwear === 'kopiah') {
           const kBot = makeRing(headY + 0.228, 0.134, 0.144, segBody, -0.003);
           const kMid = makeRing(headY + 0.295, 0.128, 0.136, segBody, -0.004);
-          addPart(createLoftGeometry([kBot, kMid], { topApex: [0, headY + 0.348, -0.004], closeBottom: true }), 'hair', 'Kopiah', 'Hair / Headwear', jHead, [0, headY, 0]);
+          addPart(createLoftGeometry([kBot, kMid], { topApex: [0, headY + 0.348, -0.004], closeBottom: true }), 'hair', 'Kopiah', 'Hair / Headwear', jHeadTop, [0, headY + 0.28, 0]);
         } else if (state.headwear === 'beanie') {
           const bBot = makeRing(headY + 0.218, 0.140, 0.148, segBody, -0.006);
           const bMid = makeRing(headY + 0.305, 0.124, 0.134, segBody, -0.012);
-          addPart(createLoftGeometry([bBot, bMid], { topApex: [0, headY + 0.365, -0.024], closeBottom: true }), 'hair', 'Beanie', 'Hair / Headwear', jHead, [0, headY, 0]);
+          addPart(createLoftGeometry([bBot, bMid], { topApex: [0, headY + 0.365, -0.024], closeBottom: true }), 'hair', 'Beanie', 'Hair / Headwear', jHeadTop, [0, headY + 0.28, 0]);
         } else if (state.headwear === 'cap') {
           const bBot = makeRing(headY + 0.225, 0.138, 0.146, segBody, -0.004);
           const bTop = makeRing(headY + 0.300, 0.124, 0.134, segBody, -0.004);
-          addPart(createLoftGeometry([bBot, bTop], { topApex: [0, headY + 0.342, -0.004], closeBottom: true }), 'hair', 'CapCrown', 'Hair / Headwear', jHead, [0, headY, 0]);
+          addPart(createLoftGeometry([bBot, bTop], { topApex: [0, headY + 0.342, -0.004], closeBottom: true }), 'hair', 'CapCrown', 'Hair / Headwear', jHeadTop, [0, headY + 0.28, 0]);
           const vBack  = makeRing(headY + 0.226, 0.105, 0.014, segSmall, 0.125, 0, smallOff);
           const vFront = makeRing(headY + 0.218, 0.088, 0.012, segSmall, 0.235, 0, smallOff);
-          addPart(createLoftGeometry([vBack, vFront], { closeTop: true }), 'secondary', 'CapVisor', 'Hair / Headwear', jHead, [0, headY, 0]);
+          addPart(createLoftGeometry([vBack, vFront], { closeTop: true }), 'secondary', 'CapVisor', 'Hair / Headwear', jHeadTop, [0, headY + 0.28, 0]);
         } else if (modestCoverActive) {
           const isLong = state.headwear === 'long_khimar';
           const hBot = makeRing(headY + 0.042, 0.142, 0.146, segBody, -0.022);
@@ -2154,19 +2344,19 @@
       }
 
       // =========================================================================
-      // 9. SENTENCE-DRIVEN 14-POINT POSE ENGINE
+      // 9. SENTENCE-DRIVEN 9–20 POINT POSE ENGINE
       // =========================================================================
       const POSES = {
-        GREET:     { pelvis: [0,0,0], torso: [0.04,-0.08,0], neck: [0.04,0.06,0], head: [-0.04,0.12,0.05], lShoulder: [0,0,-0.25], lElbow: [-0.25,0,0], lHand: [0,0,0], rShoulder: [-0.2,0,2.25], rElbow: [-1.1,0,0.4], rHand: [0,0,0.2], lKnee: [0,0,0], lFoot: [0,0,0], rKnee: [0,0,0], rFoot: [0,0,0] },
-        POINT:     { pelvis: [0,-0.15,0], torso: [0.05,0.18,0], neck: [0,0.08,0], head: [0,0.15,0], lShoulder: [0,0,-0.22], lElbow: [-0.35,0,0], lHand: [0,0,0], rShoulder: [-1.45,0,0.22], rElbow: [-0.15,0,0], rHand: [0,0,0], lKnee: [0.1,0,0], lFoot: [-0.1,0,0], rKnee: [0,0,0], rFoot: [0,0,0] },
-        THINKING:  { pelvis: [0,0.1,0], torso: [0.08,0.06,0.05], neck: [0.12,-0.08,-0.06], head: [0.12,-0.12,-0.1], lShoulder: [-0.35,0,-0.2], lElbow: [-1.2,0,-0.45], lHand: [0,0,0], rShoulder: [-1.15,0,-0.4], rElbow: [-1.55,0,-0.3], rHand: [0.2,0,0], lKnee: [0.05,0,0], lFoot: [-0.05,0,0], rKnee: [0.05,0,0], rFoot: [-0.05,0,0] },
-        SHRUG:     { pelvis: [0,0,0], torso: [-0.05,0,0], neck: [0,0,0.08], head: [-0.05,0,0.15], lShoulder: [-0.45,0,-0.75], lElbow: [-1.2,0,0.5], lHand: [0,0,-0.3], rShoulder: [-0.45,0,0.75], rElbow: [-1.2,0,-0.5], rHand: [0,0,0.3], lKnee: [0.12,0,0], lFoot: [-0.12,0,0], rKnee: [0.12,0,0], rFoot: [-0.12,0,0] },
-        CHEER:     { pelvis: [0,0,0], torso: [-0.12,0,0], neck: [-0.1,0,0], head: [-0.18,0,0], lShoulder: [-0.15,0,-2.6], lElbow: [-0.45,0,0], lHand: [0,0,0], rShoulder: [-0.15,0,2.6], rElbow: [-0.45,0,0], rHand: [0,0,0], lKnee: [0.22,0,0], lFoot: [-0.22,0,0], rKnee: [0.22,0,0], rFoot: [-0.22,0,0] },
-        BOW:       { pelvis: [0.15,0,0], torso: [0.42,0,0], neck: [0.18,0,0], head: [0.2,0,0], lShoulder: [0.25,0,-0.15], lElbow: [-0.4,0,0], lHand: [0,0,0], rShoulder: [0.25,0,0.15], rElbow: [-0.4,0,0], rHand: [0,0,0], lKnee: [0.18,0,0], lFoot: [-0.18,0,0], rKnee: [0.18,0,0], rFoot: [-0.18,0,0] },
-        STRIDE:    { pelvis: [0,0.12,0], torso: [0.06,-0.18,0], neck: [0,0.08,0], head: [0,0.12,0], lShoulder: [0.55,0,-0.18], lElbow: [-0.65,0,0], lHand: [0,0,0], rShoulder: [-0.55,0,0.18], rElbow: [-0.65,0,0], rHand: [0,0,0], lKnee: [0.45,0,0], lFoot: [-0.25,0,0], rKnee: [0.15,0,0], rFoot: [-0.1,0,0] },
-        HERO:      { pelvis: [0,-0.15,0], torso: [-0.08,0.12,0], neck: [-0.05,0.05,0], head: [-0.08,0.1,0], lShoulder: [0.15,0,-0.55], lElbow: [-1.15,0,-0.35], lHand: [0,0,0], rShoulder: [0.15,0,0.55], rElbow: [-1.15,0,0.35], rHand: [0,0,0], lKnee: [0.08,0,0], lFoot: [-0.08,0,0], rKnee: [0.08,0,0], rFoot: [-0.08,0,0] },
-        SURPRISED: { pelvis: [0,0,0], torso: [-0.15,0,0], neck: [-0.1,0,0], head: [-0.12,0,0], lShoulder: [-0.9,0,-0.6], lElbow: [-1.35,0,0], lHand: [0,0,0], rShoulder: [-0.9,0,0.6], rElbow: [-1.35,0,0], rHand: [0,0,0], lKnee: [0.25,0,0], lFoot: [-0.25,0,0], rKnee: [0.25,0,0], rFoot: [-0.25,0,0] },
-        A_POSE:    { pelvis: [0,0,0], torso: [0,0,0], neck: [0,0,0], head: [0,0,0], lShoulder: [0,0,-0.32], lElbow: [-0.12,0,0], lHand: [0,0,0], rShoulder: [0,0,0.32], rElbow: [-0.12,0,0], rHand: [0,0,0], lKnee: [0,0,0], lFoot: [0,0,0], rKnee: [0,0,0], rFoot: [0,0,0] }
+        GREET:     { pelvis: [0,0,0], spine: [0.02,-0.04,0], torso: [0.04,-0.08,0], neck: [0.04,0.06,0], head: [-0.04,0.12,0.05], headTop: [0,0,0], lClavicle: [0,0,0], lShoulder: [0,0,-0.25], lElbow: [-0.25,0,0], lHand: [0,0,0], rClavicle: [0,0,0.12], rShoulder: [-0.2,0,2.25], rElbow: [-1.1,0,0.4], rHand: [0,0,0.2], lHip: [0,0,0], lKnee: [0,0,0], lFoot: [0,0,0], rHip: [0,0,0], rKnee: [0,0,0], rFoot: [0,0,0] },
+        POINT:     { pelvis: [0,-0.15,0], spine: [0.03,0.08,0], torso: [0.05,0.18,0], neck: [0,0.08,0], head: [0,0.15,0], headTop: [0,0,0], lClavicle: [0,0,0], lShoulder: [0,0,-0.22], lElbow: [-0.35,0,0], lHand: [0,0,0], rClavicle: [0,0.08,0], rShoulder: [-1.45,0,0.22], rElbow: [-0.15,0,0], rHand: [0,0,0], lHip: [-0.08,0,0], lKnee: [0.1,0,0], lFoot: [-0.1,0,0], rHip: [0.05,0,0], rKnee: [0,0,0], rFoot: [0,0,0] },
+        THINKING:  { pelvis: [0,0.1,0], spine: [0.04,0.04,0.02], torso: [0.08,0.06,0.05], neck: [0.12,-0.08,-0.06], head: [0.12,-0.12,-0.1], headTop: [0,0,0], lClavicle: [0,0,0], lShoulder: [-0.35,0,-0.2], lElbow: [-1.2,0,-0.45], lHand: [0,0,0], rClavicle: [0,0,0.05], rShoulder: [-1.15,0,-0.4], rElbow: [-1.55,0,-0.3], rHand: [0.2,0,0], lHip: [0,0,0], lKnee: [0.05,0,0], lFoot: [-0.05,0,0], rHip: [0,0,0], rKnee: [0.05,0,0], rFoot: [-0.05,0,0] },
+        SHRUG:     { pelvis: [0,0,0], spine: [-0.02,0,0], torso: [-0.05,0,0], neck: [0,0,0.08], head: [-0.05,0,0.15], headTop: [0,0,0.04], lClavicle: [0,0,-0.24], lShoulder: [-0.45,0,-0.75], lElbow: [-1.2,0,0.5], lHand: [0,0,-0.3], rClavicle: [0,0,0.24], rShoulder: [-0.45,0,0.75], rElbow: [-1.2,0,-0.5], rHand: [0,0,0.3], lHip: [-0.06,0,0], lKnee: [0.12,0,0], lFoot: [-0.12,0,0], rHip: [-0.06,0,0], rKnee: [0.12,0,0], rFoot: [-0.12,0,0] },
+        CHEER:     { pelvis: [0,0,0], spine: [-0.08,0,0], torso: [-0.12,0,0], neck: [-0.1,0,0], head: [-0.18,0,0], headTop: [-0.05,0,0], lClavicle: [0,0,-0.18], lShoulder: [-0.15,0,-2.6], lElbow: [-0.45,0,0], lHand: [0,0,0], rClavicle: [0,0,0.18], rShoulder: [-0.15,0,2.6], rElbow: [-0.45,0,0], rHand: [0,0,0], lHip: [-0.12,0,0], lKnee: [0.22,0,0], lFoot: [-0.22,0,0], rHip: [-0.12,0,0], rKnee: [0.22,0,0], rFoot: [-0.22,0,0] },
+        BOW:       { pelvis: [0.15,0,0], spine: [0.24,0,0], torso: [0.42,0,0], neck: [0.18,0,0], head: [0.2,0,0], headTop: [0.05,0,0], lClavicle: [0.08,0,0], lShoulder: [0.25,0,-0.15], lElbow: [-0.4,0,0], lHand: [0,0,0], rClavicle: [0.08,0,0], rShoulder: [0.25,0,0.15], rElbow: [-0.4,0,0], rHand: [0,0,0], lHip: [-0.1,0,0], lKnee: [0.18,0,0], lFoot: [-0.18,0,0], rHip: [-0.1,0,0], rKnee: [0.18,0,0], rFoot: [-0.18,0,0] },
+        STRIDE:    { pelvis: [0,0.12,0], spine: [0.04,-0.08,0], torso: [0.06,-0.18,0], neck: [0,0.08,0], head: [0,0.12,0], headTop: [0,0,0], lClavicle: [0,0,0], lShoulder: [0.55,0,-0.18], lElbow: [-0.65,0,0], lHand: [0,0,0], rClavicle: [0,0,0], rShoulder: [-0.55,0,0.18], rElbow: [-0.65,0,0], rHand: [0,0,0], lHip: [-0.35,0,0], lKnee: [0.45,0,0], lFoot: [-0.25,0,0], rHip: [0.28,0,0], rKnee: [0.15,0,0], rFoot: [-0.1,0,0] },
+        HERO:      { pelvis: [0,-0.15,0], spine: [-0.04,0.06,0], torso: [-0.08,0.12,0], neck: [-0.05,0.05,0], head: [-0.08,0.1,0], headTop: [0,0,0], lClavicle: [0,0,-0.08], lShoulder: [0.15,0,-0.55], lElbow: [-1.15,0,-0.35], lHand: [0,0,0], rClavicle: [0,0,0.08], rShoulder: [0.15,0,0.55], rElbow: [-1.15,0,0.35], rHand: [0,0,0], lHip: [-0.06,0,-0.06], lKnee: [0.08,0,0], lFoot: [-0.08,0,0], rHip: [0.06,0,0.06], rKnee: [0.08,0,0], rFoot: [-0.08,0,0] },
+        SURPRISED: { pelvis: [0,0,0], spine: [-0.08,0,0], torso: [-0.15,0,0], neck: [-0.1,0,0], head: [-0.12,0,0], headTop: [-0.08,0,0], lClavicle: [0,0,-0.15], lShoulder: [-0.9,0,-0.6], lElbow: [-1.35,0,0], lHand: [0,0,0], rClavicle: [0,0,0.15], rShoulder: [-0.9,0,0.6], rElbow: [-1.35,0,0], rHand: [0,0,0], lHip: [-0.14,0,0], lKnee: [0.25,0,0], lFoot: [-0.25,0,0], rHip: [-0.14,0,0], rKnee: [0.25,0,0], rFoot: [-0.25,0,0] },
+        A_POSE:    { pelvis: [0,0,0], spine: [0,0,0], torso: [0,0,0], neck: [0,0,0], head: [0,0,0], headTop: [0,0,0], lClavicle: [0,0,0], lShoulder: [0,0,-0.32], lElbow: [-0.12,0,0], lHand: [0,0,0], rClavicle: [0,0,0], rShoulder: [0,0,0.32], rElbow: [-0.12,0,0], rHand: [0,0,0], lHip: [0,0,0], lKnee: [0,0,0], lFoot: [0,0,0], rHip: [0,0,0], rKnee: [0,0,0], rFoot: [0,0,0] }
       };
 
       const POSE_KEYS = Object.keys(POSES);
@@ -2263,23 +2453,31 @@
         const rt = state.rigTest;
         const quick = {
           pelvis:    [0, 0, 0],
-          torso:     [rt.spine * DEG2RAD, 0, 0],
+          spine:     [rt.spine * 0.45 * DEG2RAD, 0, 0],
+          torso:     [rt.spine * 0.65 * DEG2RAD, 0, 0],
           neck:      [rt.neck * DEG2RAD, 0, 0],
           head:      [0, rt.head * DEG2RAD, 0],
+          headTop:   [0, 0, 0],
+          lClavicle: [0, 0, -rt.arms * 0.12 * DEG2RAD],
           lShoulder: [0, 0, -rt.arms * DEG2RAD],
           lElbow:    [-rt.elbows * DEG2RAD, 0, 0],
           lHand:     [0, 0, 0],
+          rClavicle: [0, 0, rt.arms * 0.12 * DEG2RAD],
           rShoulder: [0, 0, rt.arms * DEG2RAD],
           rElbow:    [-rt.elbows * DEG2RAD, 0, 0],
           rHand:     [0, 0, 0],
+          lHip:      [-rt.knees * 0.45 * DEG2RAD, 0, 0],
           lKnee:     [rt.knees * DEG2RAD, 0, 0],
           lFoot:     [-rt.knees * 0.5 * DEG2RAD, 0, 0],
+          rHip:      [-rt.knees * 0.45 * DEG2RAD, 0, 0],
           rKnee:     [rt.knees * DEG2RAD, 0, 0],
           rFoot:     [-rt.knees * 0.5 * DEG2RAD, 0, 0]
         };
 
+        const activeSet = new Set(getActiveJointKeys());
+
         JOINT_KEYS.forEach((k) => {
-          const enabled = state.rigEnabled[k];
+          const enabled = activeSet.has(k) && state.rigEnabled[k];
           const base = enabled ? (targetPose[k] || [0, 0, 0]) : [0, 0, 0];
           const q    = enabled ? (quick[k] || [0, 0, 0]) : [0, 0, 0];
           const off  = enabled ? state.jointOffsets[k] : { rx: 0, ry: 0, rz: 0 };
@@ -2569,50 +2767,7 @@
         syncSpinUI();
       });
 
-      // --- STEP 1: BODY PROPORTIONS ---
-      const SHAPE_KEYS = ['headScale', 'neckLength', 'neckThickness', 'shoulderWidth', 'torsoWidth', 'torsoHeight', 'armLength', 'legLength', 'limbThickness'];
-
-      function syncShapeSlidersUI() {
-        SHAPE_KEYS.forEach((k) => {
-          const sl = document.getElementById(`slider-${k}`);
-          const vl = document.getElementById(`val-${k}`);
-          if (sl) sl.value = state.shape[k];
-          if (vl) vl.textContent = `${state.shape[k].toFixed(2)}×`;
-        });
-      }
-
-      SHAPE_KEYS.forEach((k) => {
-        const sl = document.getElementById(`slider-${k}`);
-        if (sl) {
-          sl.addEventListener('input', (e) => {
-            state.shape[k] = parseFloat(e.target.value);
-            syncShapeSlidersUI();
-            rebuildCharacterGeometry();
-          });
-        }
-      });
-
-      document.querySelectorAll('.archetype-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const key = btn.getAttribute('data-archetype');
-          if (!ARCHETYPES[key]) return;
-          state.shape = { ...ARCHETYPES[key] };
-          document.querySelectorAll('.archetype-btn').forEach((b) => b.classList.toggle('active', b === btn));
-          syncShapeSlidersUI();
-          rebuildCharacterGeometry();
-          showToast(`Archetype: ${btn.textContent}`);
-        });
-      });
-
-      document.getElementById('btn-reset-proportions').addEventListener('click', () => {
-        state.shape = { ...ARCHETYPES.balanced };
-        document.querySelectorAll('.archetype-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-archetype') === 'balanced'));
-        syncShapeSlidersUI();
-        rebuildCharacterGeometry();
-        showToast('Proportions reset');
-      });
-
-      // --- STEP 2: 14-POINT SKELETON & SELECTIVE RIG ADJUSTMENT ---
+      // --- STEP 2: 9–20 POINT SKELETON & SELECTIVE RIG ADJUSTMENT ---
       function syncXrayBtn() {
         const btn = document.getElementById('btn-xray-toggle');
         btn.classList.toggle('active', state.xray);
@@ -2625,31 +2780,71 @@
         syncXrayBtn();
       });
 
-      function updateRigBadgesAndGroups() {
-        const count = JOINT_KEYS.filter((k) => state.rigEnabled[k]).length;
-        document.getElementById('stat-rigged').textContent = `RIGGED: ${count}/14`;
-        document.getElementById('step2-rig-badge').textContent = `${count} / 14 RIGGED`;
+      function setRigCount(newCount, notify = false) {
+        state.rigCount = Math.max(9, Math.min(20, Math.round(newCount)));
+        const activeKeys = getActiveJointKeys();
+        const activeSet = new Set(activeKeys);
 
+        JOINT_KEYS.forEach((k) => { state.rigEnabled[k] = activeSet.has(k); });
+        if (!activeSet.has(state.selectedJoint)) {
+          state.selectedJoint = 'pelvis';
+        }
+
+        document.getElementById('slider-rig-count').value = state.rigCount;
+        document.getElementById('val-rig-count').textContent = `${state.rigCount}-Pt Rig`;
+        document.querySelectorAll('.rig-count-btn').forEach((btn) => {
+          btn.classList.toggle('active', parseInt(btn.getAttribute('data-rig-count'), 10) === state.rigCount);
+        });
+        document.querySelectorAll('.rig-preset-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-rig-preset') === 'fullActive');
+        });
+
+        renderJointListUI();
+        updateXraySkeleton();
+        if (notify) showToast(`Skeleton set to ${state.rigCount}-Point Rig`);
+      }
+
+      document.getElementById('slider-rig-count').addEventListener('input', (e) => {
+        setRigCount(parseInt(e.target.value, 10), false);
+      });
+
+      document.querySelectorAll('.rig-count-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setRigCount(parseInt(btn.getAttribute('data-rig-count'), 10), true);
+        });
+      });
+
+      function updateRigBadgesAndGroups() {
+        const activeKeys = getActiveJointKeys();
+        const count = activeKeys.filter((k) => state.rigEnabled[k]).length;
+        const total = activeKeys.length;
+        document.getElementById('stat-rigged').textContent = `RIGGED: ${count}/${total}`;
+        document.getElementById('step2-rig-badge').textContent = `${count} / ${total} RIGGED`;
+
+        const activeSet = new Set(activeKeys);
         document.querySelectorAll('.rig-group-btn').forEach((btn) => {
-          const grp = RIG_GROUPS[btn.getAttribute('data-rig-group')] || [];
-          const allOn = grp.every((k) => state.rigEnabled[k]);
+          const grp = (RIG_GROUPS[btn.getAttribute('data-rig-group')] || []).filter((k) => activeSet.has(k));
+          const allOn = grp.length > 0 && grp.every((k) => state.rigEnabled[k]);
           btn.classList.toggle('active', allOn);
         });
       }
 
       function syncSelectedJointAdjustmentUI() {
-        const j = JOINT_BY_KEY[state.selectedJoint] || SKELETON_14[0];
+        const activeList = getActiveSkeleton();
+        const idx = activeList.findIndex((j) => j.key === state.selectedJoint);
+        const j = idx >= 0 ? activeList[idx] : activeList[0];
+        const displayNum = idx >= 0 ? idx + 1 : 1;
         const enabled = state.rigEnabled[j.key];
         const off = state.jointOffsets[j.key];
 
-        document.getElementById('sel-joint-name').textContent = j.label;
+        document.getElementById('sel-joint-name').textContent = `${displayNum}. ${j.label}`;
         const stEl = document.getElementById('sel-joint-status');
         stEl.textContent = enabled ? 'RIGGED' : 'LOCKED';
         stEl.className = enabled
           ? 'px-1.5 py-0.5 rounded text-[9px] font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shrink-0'
           : 'px-1.5 py-0.5 rounded text-[9px] font-semibold bg-slate-700/60 text-slate-400 border border-slate-600 shrink-0';
 
-        document.getElementById('joint-adj-title').textContent = `Adjust: ${j.label}`;
+        document.getElementById('joint-adj-title').textContent = `Adjust: ${displayNum}. ${j.label}`;
         document.getElementById('joint-adj-locked-hint').classList.toggle('hidden', enabled);
         document.getElementById('joint-adj-sliders').classList.toggle('opacity-40', !enabled);
         document.getElementById('joint-adj-sliders').classList.toggle('pointer-events-none', !enabled);
@@ -2662,7 +2857,8 @@
 
       function renderJointListUI() {
         const listEl = document.getElementById('joint-list');
-        listEl.innerHTML = SKELETON_14.map((j) => {
+        const activeList = getActiveSkeleton();
+        listEl.innerHTML = activeList.map((j, idx) => {
           const isSel = j.key === state.selectedJoint;
           const isRig = state.rigEnabled[j.key];
           const off   = state.jointOffsets[j.key];
@@ -2671,7 +2867,7 @@
             <div data-joint-row="${j.key}" class="joint-row ${isSel ? 'active' : ''} flex items-center justify-between gap-2 px-2 py-1 rounded border border-slate-800/90 bg-[#080b11] hover:border-amber-400/50 cursor-pointer text-[10px]">
               <div class="flex items-center gap-2 truncate">
                 <input type="checkbox" data-joint-check="${j.key}" ${isRig ? 'checked' : ''} class="accent-cyan-400 cursor-pointer" />
-                <span class="${isRig ? 'text-slate-100' : 'text-slate-500 line-through'} truncate">${j.label}</span>
+                <span class="${isRig ? 'text-slate-100' : 'text-slate-500 line-through'} truncate">${idx + 1}. ${j.label}</span>
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 ${isAdj ? '<span class="px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[8px]">ADJ</span>' : ''}
@@ -2723,7 +2919,8 @@
       document.querySelectorAll('.rig-preset-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const presetKeys = RIG_PRESETS[btn.getAttribute('data-rig-preset')] || [];
-          JOINT_KEYS.forEach((k) => { state.rigEnabled[k] = presetKeys.includes(k); });
+          const activeSet = new Set(getActiveJointKeys());
+          JOINT_KEYS.forEach((k) => { state.rigEnabled[k] = activeSet.has(k) && presetKeys.includes(k); });
           document.querySelectorAll('.rig-preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
           renderJointListUI();
           updateXraySkeleton();
@@ -2733,8 +2930,9 @@
 
       document.querySelectorAll('.rig-group-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const grp = RIG_GROUPS[btn.getAttribute('data-rig-group')] || [];
-          const allOn = grp.every((k) => state.rigEnabled[k]);
+          const activeSet = new Set(getActiveJointKeys());
+          const grp = (RIG_GROUPS[btn.getAttribute('data-rig-group')] || []).filter((k) => activeSet.has(k));
+          const allOn = grp.length > 0 && grp.every((k) => state.rigEnabled[k]);
           grp.forEach((k) => { state.rigEnabled[k] = !allOn; });
           renderJointListUI();
           updateXraySkeleton();
